@@ -2,7 +2,7 @@ package com.example.nearestcirclek
 
 import android.content.Intent
 import android.net.Uri
-import android.text.SpannableString
+import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.util.Log
 import androidx.car.app.CarContext
@@ -76,13 +76,14 @@ class ResultsScreen(
         UiState.Loading -> mapTemplate().setLoading(true).build()
 
         is UiState.Loaded -> {
-            val items = ItemList.Builder().setNoItemsMessage(carContext.getString(R.string.no_stations))
+            val noItems = if (category.pairedWith.isEmpty()) R.string.no_stations else R.string.no_combos
+            val items = ItemList.Builder().setNoItemsMessage(carContext.getString(noItems))
             var number = 0
             for (station in s.stations) {
                 // Number the main chain 1, 2, 3; mark the extra McDonald's with "M".
                 val label = if (station.brand == Brand.MCDONALDS && category == Category.BURGER) "M"
                 else (++number).toString()
-                items.addItem(stationRow(station, label, s.carLat, s.carLon))
+                items.addItem(stationRow(station, label, s.carLat, s.carLon, showAddress = s.stations.size <= 3))
             }
             mapTemplate()
                 .setItemList(items.build())
@@ -102,7 +103,11 @@ class ResultsScreen(
 
     private fun title(): String {
         val base = carContext.getString(
-            if (category == Category.FUEL) R.string.results_fuel else R.string.results_burger,
+            when (category) {
+                Category.FUEL -> R.string.results_fuel
+                Category.BURGER -> R.string.results_burger
+                Category.COMBO -> R.string.results_combo
+            },
         )
         return destination?.let { "$base · ${carContext.getString(R.string.near_destination, it.name)}" } ?: base
     }
@@ -115,31 +120,53 @@ class ResultsScreen(
             destination?.let { setAnchor(Place.Builder(CarLocation.create(it.latitude, it.longitude)).build()) }
         }
 
-    private fun stationRow(station: Station, label: String, carLat: Double, carLon: Double): Row {
+    /**
+     * One result. Rows are kept to a title plus one short line ("1.2 km · 3 min") so that four
+     * of them fit in the narrow portrait map panel without scrolling; the address only gets a
+     * line of its own when there are at most three rows.
+     */
+    private fun stationRow(
+        station: Station,
+        label: String,
+        carLat: Double,
+        carLon: Double,
+        showAddress: Boolean,
+    ): Row {
         // Distance and time spans let the host format them in the driver's units and locale.
         val meters = station.driveMeters
             ?: StationRepository.haversineMeters(carLat, carLon, station.latitude, station.longitude)
         val seconds = station.driveSeconds
-        val details = SpannableString(if (seconds != null) "  ·  " else " ").apply {
+        // Each span replaces one placeholder character. EXCLUSIVE so that appending more
+        // text doesn't stretch a span over it (the host then drops the span).
+        val details = SpannableStringBuilder(" ").apply {
             setSpan(
                 DistanceSpan.create(Distance.create(meters / 1000.0, Distance.UNIT_KILOMETERS)),
-                0, 1, Spanned.SPAN_INCLUSIVE_INCLUSIVE,
+                0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
             )
             if (seconds != null) {
-                setSpan(DurationSpan.create(seconds.toLong()), length - 1, length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+                append(SEPARATOR)
+                append(" ")
+                setSpan(DurationSpan.create(seconds.toLong()), length - 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
         val place = Place.Builder(CarLocation.create(station.latitude, station.longitude))
             .setMarker(PlaceMarker.Builder().setLabel(label).build())
             .build()
         return Row.Builder()
-            .setTitle(station.name)
+            .setTitle(title(station))
             .addText(details)
-            .apply { station.address?.let { addText(it) } }
+            .apply { if (showAddress) station.address?.let { addText(it) } }
             .setMetadata(Metadata.Builder().setPlace(place).build())
             .setOnClickListener { navigateTo(station) }
             .build()
     }
+
+    /**
+     * For combo results every row is a Circle K (the screen title says so), so the row title
+     * names the burger chain next door instead. "Circle K + McDonald's" is too wide for the
+     * portrait map panel: it wraps, and four rows no longer fit without scrolling.
+     */
+    private fun title(station: Station): String = station.nearbyFood?.brand?.displayName ?: station.name
 
     private fun navigateTo(station: Station) {
         val uri = ("geo:${station.latitude},${station.longitude}" +
@@ -184,13 +211,15 @@ class ResultsScreen(
         val centerLon = destination?.longitude ?: carLon
         val extra = if (destination == null) EXTRA_CANDIDATES else 0
 
-        val perBrand = category.brands.map { (brand, count) ->
-            async { runCatching { stationRepository.nearest(brand, centerLat, centerLon, count + extra) } }
-        }.awaitAll()
-        // Show what we have if one chain fails; fail only if every chain failed.
-        if (perBrand.all { it.isFailure }) throw perBrand.first().exceptionOrNull()!!
-        perBrand.forEach { r -> r.exceptionOrNull()?.let { Log.w(TAG, "One chain failed", it) } }
-        val candidates = perBrand.map { it.getOrDefault(emptyList()) }
+        val candidates = if (category.pairedWith.isEmpty()) {
+            category.brands.map { (brand, count) ->
+                async { runCatching { stationRepository.nearest(brand, centerLat, centerLon, count + extra) } }
+            }.awaitAll().orFailIfAllFailed()
+        } else {
+            category.brands.map { (brand, count) ->
+                comboCandidates(brand, centerLat, centerLon).take(count + extra)
+            }
+        }
 
         val routes = try {
             routeRepository.fromOrigin(carLat, carLon, candidates.flatten().map { it.latitude to it.longitude })
@@ -216,8 +245,39 @@ class ResultsScreen(
         }.flatten()
     }
 
+    /**
+     * Places of [brand] near the centre that have one of the category's paired chains next
+     * door. Fetches a wide set of both and pairs them locally, so it costs one request per chain.
+     */
+    private suspend fun comboCandidates(brand: Brand, centerLat: Double, centerLon: Double): List<Station> =
+        coroutineScope {
+            val stations = async {
+                stationRepository.nearest(brand, centerLat, centerLon, COMBO_STATION_POOL, required = 1)
+            }
+            val food = category.pairedWith.map { foodBrand ->
+                async {
+                    runCatching {
+                        stationRepository.nearest(foodBrand, centerLat, centerLon, COMBO_FOOD_POOL, required = 1)
+                    }
+                }
+            }.awaitAll().orFailIfAllFailed().flatten()
+            Combos.pair(stations.await(), food)
+        }
+
+    /** Shows what we have if one chain fails; fails only if every chain failed. */
+    private fun List<Result<List<Station>>>.orFailIfAllFailed(): List<List<Station>> {
+        if (all { it.isFailure }) throw first().exceptionOrNull()!!
+        forEach { r -> r.exceptionOrNull()?.let { Log.w(TAG, "One chain failed", it) } }
+        return map { it.getOrDefault(emptyList()) }
+    }
+
     private companion object {
         const val TAG = "NearbyStations"
         const val EXTRA_CANDIDATES = 3
+        const val SEPARATOR = " · "
+
+        // How many stations and food places to fetch around the centre before pairing.
+        const val COMBO_STATION_POOL = 25
+        const val COMBO_FOOD_POOL = 50
     }
 }

@@ -39,11 +39,41 @@ enum class Brand(
     ),
 }
 
-/** What the two buttons on the home screen search for. */
-enum class Category(val brands: List<Pair<Brand, Int>>) {
+/**
+ * What the buttons on the home screen search for.
+ *
+ * @param brands chains to list, each with how many places to show.
+ * @param pairedWith if non-empty, only places that have one of these chains within
+ *   [Combos.MAX_PAIR_METERS] are shown (one stop for both fuel and food).
+ */
+enum class Category(
+    val brands: List<Pair<Brand, Int>>,
+    val pairedWith: List<Brand> = emptyList(),
+) {
     /** The three nearest Circle K stations. */
     FUEL(listOf(Brand.CIRCLE_K to 3)),
 
     /** The three nearest Max restaurants, then the nearest McDonald's. */
     BURGER(listOf(Brand.MAX to 3, Brand.MCDONALDS to 1)),
+
+    /** The four nearest Circle K stations with a Max or McDonald's next door. */
+    COMBO(listOf(Brand.CIRCLE_K to 4), pairedWith = listOf(Brand.MAX, Brand.MCDONALDS)),
+}
+
+/** Pairs fuel stations with a nearby food place. */
+object Combos {
+    /** "Next door": close enough to walk or drive over in a minute. */
+    const val MAX_PAIR_METERS = 500.0
+
+    /**
+     * Keeps the [stations] that have a [food] place within [maxMeters], in their original
+     * order, each with its closest food place attached.
+     */
+    fun pair(stations: List<Station>, food: List<Station>, maxMeters: Double = MAX_PAIR_METERS): List<Station> =
+        stations.mapNotNull { station ->
+            food.map { it to StationRepository.haversineMeters(station.latitude, station.longitude, it.latitude, it.longitude) }
+                .filter { (_, meters) -> meters <= maxMeters }
+                .minByOrNull { (_, meters) -> meters }
+                ?.let { (place, meters) -> station.copy(nearbyFood = place, nearbyFoodMeters = meters) }
+        }
 }

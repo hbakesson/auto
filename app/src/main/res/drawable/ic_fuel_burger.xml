@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fuel pump and burger side by side: the paths of ic_fuel_pump and ic_burger, scaled to 60%.
+  Stroke widths are raised so they match the other icons after scaling.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <group
+        android:scaleX="0.6"
+        android:scaleY="0.6"
+        android:translateX="-1"
+        android:translateY="10">
+        <path
+            android:pathData="M13,8 h12 a3,3 0 0 1 3,3 v29 h-18 v-29 a3,3 0 0 1 3,-3 z"
+            android:strokeWidth="3.4"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M14.5,13 h9 a1,1 0 0 1 1,1 v6 a1,1 0 0 1 -1,1 h-9 a1,1 0 0 1 -1,-1 v-6 a1,1 0 0 1 1,-1 z"
+            android:fillColor="#FFFFFF" />
+        <path
+            android:pathData="M7,40 h24"
+            android:strokeWidth="3.4"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M28,19 h2.5 a2.5,2.5 0 0 1 2.5,2.5 v10 a2.5,2.5 0 0 0 5,0 v-14 l-4,-4"
+            android:strokeWidth="3.4"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M38,17.5 v-4"
+            android:strokeWidth="3.4"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+    </group>
+    <group
+        android:scaleX="0.6"
+        android:scaleY="0.6"
+        android:translateX="21"
+        android:translateY="10">
+        <path
+            android:pathData="M9,23 a15,12 0 0 1 30,0 z"
+            android:strokeWidth="3.4"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M18,15.5 m-1.6,0 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 z M24,13 m-1.6,0 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 z M30,15.5 m-1.6,0 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 z"
+            android:fillColor="#FFFFFF" />
+        <path
+            android:pathData="M8,27.5 q2,-2 4,0 t4,0 t4,0 t4,0 t4,0 t4,0 t4,0 t4,0"
+            android:strokeWidth="3.4"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M10.5,31 h27 a2.5,2.5 0 0 1 0,5 h-27 a2.5,2.5 0 0 1 0,-5 z"
+            android:fillColor="#FFFFFF" />
+        <path
+            android:pathData="M9,39 h30 a3,3 0 0 1 -3,3 h-24 a3,3 0 0 1 -3,-3 z"
+            android:strokeWidth="3.4"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

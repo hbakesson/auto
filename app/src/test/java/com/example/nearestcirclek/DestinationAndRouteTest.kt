@@ -49,6 +49,24 @@ class DestinationAndRouteTest {
     }
 
     @Test
+    fun combosPair_keepsStationsWithFoodNextDoor_andPicksClosest() {
+        fun place(id: String, lat: Double, lon: Double, brand: Brand) =
+            Station(id, brand.displayName, null, lat, lon, distanceMeters = 0.0, brand = brand)
+
+        val near = place("node/1", 59.3300, 18.0700, Brand.CIRCLE_K)
+        val lonely = place("node/2", 59.4000, 18.2000, Brand.CIRCLE_K)
+        val maxClose = place("node/10", 59.3301, 18.0700, Brand.MAX) // ~11 m from near
+        val mcdFurther = place("node/11", 59.3320, 18.0700, Brand.MCDONALDS) // ~220 m
+        val maxFar = place("node/12", 59.3500, 18.0700, Brand.MAX) // ~2.2 km
+
+        val paired = Combos.pair(listOf(near, lonely), listOf(mcdFurther, maxFar, maxClose))
+
+        assertEquals(listOf("node/1"), paired.map { it.id })
+        assertEquals("node/10", paired[0].nearbyFood?.id)
+        assertEquals(11.0, paired[0].nearbyFoodMeters!!, 1.0)
+    }
+
+    @Test
     fun routeParse_skipsOriginAndHandlesNull() {
         val json = """{"code":"Ok","durations":[[0,300.5,null]],"distances":[[0,2308,null]]}"""
         val routes = RouteRepository.parse(json, 2)

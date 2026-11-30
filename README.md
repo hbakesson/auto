@@ -4,6 +4,9 @@ An Android Automotive OS (AAOS) app for cars with Google built-in, such as the V
 
 - **Fuel pump:** the three nearest Circle K stations.
 - **Burger:** the three nearest Max restaurants, followed by the nearest McDonald's.
+- **Fuel + Burger:** the four nearest Circle K stations that have a Max or McDonald's within 500 m, so you can refuel the car and yourself in one stop. Each row is titled with the burger chain next door; tapping it navigates to the Circle K.
+
+Result rows show only the name, distance and driving time, so all four results fit in the portrait map panel without scrolling. The address is shown only when there are three results.
 
 The search field at the top takes a destination, by typing or with the car's voice input. Once you pick one, both buttons search near that destination instead of near the car. Distances and times are always counted from the car. Tap a place to navigate to it in the car's navigation app.
 

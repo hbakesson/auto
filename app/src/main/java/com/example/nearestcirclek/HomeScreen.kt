@@ -97,6 +97,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
             }
             addItem(categoryRow(R.drawable.ic_fuel_pump, R.string.fuel_title, R.string.fuel_text, near, Category.FUEL))
             addItem(categoryRow(R.drawable.ic_burger, R.string.burger_title, R.string.burger_text, near, Category.BURGER))
+            addItem(categoryRow(R.drawable.ic_fuel_burger, R.string.combo_title, R.string.combo_text, near, Category.COMBO))
         }.build()
     }
 

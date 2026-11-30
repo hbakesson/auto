@@ -30,19 +30,28 @@ class StationRepository(
     private val radiiMeters: List<Int> = listOf(10_000, 30_000, 80_000),
 ) {
 
-    /** The [count] places of [brand] nearest to the given point, by straight-line distance. */
-    suspend fun nearest(brand: Brand, latitude: Double, longitude: Double, count: Int): List<Station> =
+    /**
+     * Up to [count] places of [brand] nearest to the given point, by straight-line distance.
+     * Overpass is only tried if Photon fails or returns fewer than [required] places.
+     */
+    suspend fun nearest(
+        brand: Brand,
+        latitude: Double,
+        longitude: Double,
+        count: Int,
+        required: Int = count,
+    ): List<Station> =
         withContext(Dispatchers.IO) {
             val fromPhoton = try {
-                parsePhoton(Http.get(photonUrl(brand, latitude, longitude)), latitude, longitude, brand)
+                parsePhoton(Http.get(photonUrl(brand, latitude, longitude, count)), latitude, longitude, brand)
             } catch (e: Exception) {
                 Log.w(TAG, "Photon failed for ${brand.name}", e)
                 null
             }
-            if (fromPhoton != null && fromPhoton.size >= count) return@withContext fromPhoton.take(count)
+            if (fromPhoton != null && fromPhoton.size >= required) return@withContext fromPhoton.take(count)
 
             try {
-                merge(fromPhoton.orEmpty(), nearestFromOverpass(brand, latitude, longitude, count)).take(count)
+                merge(fromPhoton.orEmpty(), nearestFromOverpass(brand, latitude, longitude, required)).take(count)
             } catch (e: IOException) {
                 // Overpass is down too; fall back to what Photon found, if anything.
                 if (fromPhoton.isNullOrEmpty()) throw e
@@ -74,9 +83,9 @@ class StationRepository(
         throw lastError ?: IOException("No Overpass endpoints configured")
     }
 
-    private fun photonUrl(brand: Brand, lat: Double, lon: Double): String =
+    private fun photonUrl(brand: Brand, lat: Double, lon: Double, count: Int): String =
         "$photonEndpoint?q=${URLEncoder.encode(brand.photonQuery, "UTF-8")}" +
-            "&lat=$lat&lon=$lon&limit=$PHOTON_LIMIT&osm_tag=amenity:${brand.amenity}"
+            "&lat=$lat&lon=$lon&limit=${maxOf(PHOTON_LIMIT, count)}&osm_tag=amenity:${brand.amenity}"
 
     companion object {
         private const val TAG = "NearbyStations"
