@@ -22,7 +22,7 @@ class AlongRouteTest {
 
     @Test
     fun segments_coverWholeRouteWithPadding() {
-        val segments = Corridor.segments(road, count = 2)
+        val segments = Corridor.segments(road, count = 2, padMeters = 2_000.0)
         assertEquals(2, segments.size)
         // Every road point lies inside some padded segment.
         for (p in road) {

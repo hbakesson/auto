@@ -11,8 +11,11 @@ data class LatLon(val lat: Double, val lon: Double)
  * from the car to the destination. Pure functions, unit tested on the JVM.
  */
 object Corridor {
-    /** How far from the route a place may be (straight line) to count as along the way. */
-    const val WIDTH_METERS = 2_000.0
+    /**
+     * Default for how far from the route a place may be (straight line) to count as along
+     * the way. The driver can change it; see [Settings.maxDetourKm].
+     */
+    const val DEFAULT_WIDTH_METERS = Settings.DEFAULT_MAX_DETOUR_KM * 1_000.0
 
     /** Route length covered by one place search; long routes are split into pieces. */
     private const val SEGMENT_METERS = 20_000.0
@@ -43,7 +46,7 @@ object Corridor {
      * Splits [line] into [count] pieces of roughly equal length, each as a bounding box
      * padded by [padMeters] so places just beside the road at a piece's edge are included.
      */
-    fun segments(line: List<LatLon>, count: Int, padMeters: Double = WIDTH_METERS): List<Segment> {
+    fun segments(line: List<LatLon>, count: Int, padMeters: Double = DEFAULT_WIDTH_METERS): List<Segment> {
         require(line.isNotEmpty())
         val total = lengthMeters(line)
         val chunks = List(count) { mutableListOf<LatLon>() }

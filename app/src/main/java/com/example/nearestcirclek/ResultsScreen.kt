@@ -52,6 +52,7 @@ class ResultsScreen(
     private val locationProvider = LocationProvider(carContext)
     private val stationRepository = StationRepository()
     private val routeRepository = RouteRepository()
+    private val settings = Settings(carContext)
     private var state: UiState = UiState.Loading
     private var loadJob: Job? = null
 
@@ -227,7 +228,8 @@ class ResultsScreen(
     }
 
     /**
-     * With a destination: places within [Corridor.WIDTH_METERS] of the driving route, ranked
+     * With a destination: places within the driver's max detour ([Settings.maxDetourKm],
+     * straight line) of the driving route, ranked
      * by the detour a stop adds, so the list has no needless detours. The chosen places are
      * then listed in the order you reach them.
      */
@@ -239,7 +241,10 @@ class ResultsScreen(
         } catch (e: Exception) {
             throw RouteUnavailableException(e)
         }
-        val fetch: suspend (Brand) -> List<Station> = { brand -> stationRepository.alongRoute(brand, path.points) }
+        val widthMeters = settings.maxDetourKm * 1_000.0
+        val fetch: suspend (Brand) -> List<Station> = { brand ->
+            stationRepository.alongRoute(brand, path.points, widthMeters)
+        }
 
         val candidates = if (category.pairedWith.isEmpty()) {
             category.brands.map { (brand, _) -> async { runCatching { fetch(brand) } } }

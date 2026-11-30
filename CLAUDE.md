@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-An Android Automotive OS app, "Soppa" (the same name in every language), written in Kotlin with a single `:app` module. It shows driving distance and time to the nearest Circle K stations (fuel button), or to the nearest Max restaurants plus the nearest McDonald's (burger button), or to Circle K stations with a Max or McDonald's within 500 m (combo button). Results can be searched near the car or near a destination the driver searched for. The target car is a Volvo XC40 (2024) with Google built-in. See README.md for distribution notes: the app reaches the car through Play internal testing, not ADB.
+An Android Automotive OS app, "Soppa" (the same name in every language), written in Kotlin with a single `:app` module. It shows driving distance and time to the nearest Circle K stations (fuel button), or to the nearest Max restaurants plus the nearest McDonald's (burger button), or to Circle K stations with a Max or McDonald's within 500 m (combo button). Without a destination, the app searches near the car. With a destination the driver searched for, it searches along the driving route there and ranks places by the detour a stop adds. The target car is a Volvo XC40 (2024) with Google built-in. See README.md for distribution notes: the app reaches the car through Play internal testing, not ADB.
 
 ## Commands
 
@@ -21,11 +21,13 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 ## Architecture
 
-- **No custom UI or Activity.** This is a Car App Library (`androidx.car.app`) templated app. The manifest launches the library's `CarAppActivity`, which binds to `StationsCarAppService`. The service creates a `Session`, and the session creates `HomeScreen`. The car's templates host renders everything in the car's own (Volvo) style. Don't add Views or Compose: AAOS rejects them for this app category. The only custom visuals allowed are the vector icons in `res/drawable` (`ic_fuel_pump`, `ic_burger`, `ic_destination`), shown as `CarIcon`s.
-- **`HomeScreen`** is a `SearchTemplate`. With an empty query it lists three large-icon rows (fuel, burger, combo), plus a row for the chosen destination if one is set. Typing runs a debounced `DestinationSearch` (Photon) and lists the matches. Picking a match sets the destination. The host ignores `setInitialSearchText` changes while the field is showing. It also asks for location permission through `CarContext.requestPermissions`.
+- **No custom UI or Activity.** This is a Car App Library (`androidx.car.app`) templated app. The manifest launches the library's `CarAppActivity`, which binds to `StationsCarAppService`. The service creates a `Session`, and the session creates `HomeScreen`. The car's templates host renders everything in the car's own (Volvo) style. Don't add Views or Compose: AAOS rejects them for this app category. The only custom visuals allowed are the vector icons in `res/drawable`:
+  - `ic_fuel_pump`, `ic_burger`, `ic_fuel_burger`, `ic_destination` and `ic_detour`, shown as `CarIcon`s.
+  - The adaptive launcher icon: `ic_launcher`, built from `_background` and `_foreground`.
+- **`HomeScreen`** is a `SearchTemplate`. With an empty query it lists three large-icon rows (fuel, burger, combo), plus a row for the chosen destination if one is set. Typing runs a debounced `DestinationSearch` (Photon) and lists the matches. Picking a match sets the destination. While a destination is set, a **Max detour** row also shows. It pushes `DetourScreen`, a `ListTemplate` radio list that saves the choice and pops. The host ignores `setInitialSearchText` changes while the field is showing. It also asks for location permission through `CarContext.requestPermissions`.
 - **`ResultsScreen`** takes a `Category` (`Brand`s with counts, defined in `Brand.kt`) and draws a `PlaceListMapTemplate`. That template is allowed by the `androidx.car.app.MAP_TEMPLATES` permission and the `POI` category. Without a destination (`nearCar`), it finds places near the car. `RouteRepository.fromOrigin` adds driving distance and time with one OSRM `table` request (`router.project-osrm.org`). A few extra candidates are fetched, and the fastest to drive to are kept. With a destination (`alongRoute`), it works in four steps:
   1. `RouteRepository.path` gets the route line.
-  2. `StationRepository.alongRoute` searches Photon with a `bbox` for each `Corridor` segment, in parallel, at most 6 segments. It keeps places within `Corridor.WIDTH_METERS` of the line.
+  2. `StationRepository.alongRoute` searches Photon with a `bbox` for each `Corridor` segment, in parallel, at most 6 segments. It keeps places within the driver's max detour of the line. That is `Settings.maxDetourKm`, stored in SharedPreferences: default 3 km, options 1/2/3/5/10.
   3. `RouteRepository.via` makes one table request for car→place and place→destination. That gives the detour, capped at `MAX_VIA_CANDIDATES` because the demo server's table limit is 100 coordinates.
   4. It keeps the smallest detours, then sorts them by time from the car.
 
@@ -47,4 +49,9 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 - Brand matching uses `Brand.nameMatch`. Photon matches loosely, so `Max` must not match "Maxi".
 - A "Couldn't load places" error means both Photon and every Overpass endpoint failed. The public Overpass servers are often all at capacity at once (HTTP 502 or hanging), which is why Photon is the primary source. Check with `curl` before debugging. The endpoints are in `StationRepository`.
 - A new AVD starts with location off for the driver profile (Android user 10) and no permission granted. Run `adb shell cmd location set-location-enabled true --user 10` and `adb emu geo fix <lon> <lat>`.
+- **Emulator testing.** The usual test device is the AVD `Volvo_XC40_Portrait_API_35`: 768×1024 portrait, AAOS API 35 with Google Play, set to Swedish.
+  - **Screenshots.** The AVD has a second (cluster) display, and the IDE screenshot tool may capture that one. To capture the main display, get its id from `adb shell dumpsys SurfaceFlinger --display-id` (first line), then run `adb exec-out screencap -p -d <id>`. Write each capture to a new file name, because re-reading the same path can return a cached image.
+  - **Typing.** The Swedish keyboard autocorrects `adb shell input text`, so check a screenshot before tapping results.
+  - **Navigation.** Tapping a result row starts Google Maps navigation, which stays active over the launcher. End it from the map's ✕ → *Avsluta navigering*.
+  - **Keyboard language.** Both the keyboard layout and the app's language follow the system language. The app can't choose a keyboard.
 - **Application ID.** `applicationId` is still `com.example.nearestcirclek`. Change it before any Play upload.

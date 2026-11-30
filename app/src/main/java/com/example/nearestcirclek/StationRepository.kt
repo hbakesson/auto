@@ -63,13 +63,17 @@ class StationRepository(
         }
 
     /**
-     * Places of [brand] within [Corridor.WIDTH_METERS] of the route [line], sorted by distance
+     * Places of [brand] within [widthMeters] of the route [line], sorted by distance
      * from the route (stored in [Station.distanceMeters]). The route is searched in pieces,
      * one Photon request each, in parallel. There is no Overpass fallback here: its public
      * servers are too slow for several requests at once.
      */
-    suspend fun alongRoute(brand: Brand, line: List<LatLon>): List<Station> = withContext(Dispatchers.IO) {
-        val pieces = Corridor.segments(line, Corridor.segmentCount(line)).map { segment ->
+    suspend fun alongRoute(
+        brand: Brand,
+        line: List<LatLon>,
+        widthMeters: Double = Corridor.DEFAULT_WIDTH_METERS,
+    ): List<Station> = withContext(Dispatchers.IO) {
+        val pieces = Corridor.segments(line, Corridor.segmentCount(line), widthMeters).map { segment ->
             async {
                 runCatching {
                     val url = photonUrl(brand, segment.midLat, segment.midLon, PHOTON_SEGMENT_LIMIT) +
@@ -84,7 +88,7 @@ class StationRepository(
         pieces.flatMap { it.getOrDefault(emptyList()) }
             .distinctBy { it.id }
             .map { it.copy(distanceMeters = Corridor.distanceToLineMeters(it.latitude, it.longitude, line)) }
-            .filter { it.distanceMeters <= Corridor.WIDTH_METERS }
+            .filter { it.distanceMeters <= widthMeters }
             .sortedBy { it.distanceMeters }
     }
 

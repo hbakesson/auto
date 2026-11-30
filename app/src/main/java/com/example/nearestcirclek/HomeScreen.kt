@@ -33,6 +33,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
 
     private val locationProvider = LocationProvider(carContext)
     private val destinationSearch = DestinationSearch()
+    private val settings = Settings(carContext)
 
     private var destination: Destination? = null
     private var query = ""
@@ -92,6 +93,15 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
                             destination = null
                             invalidate()
                         }
+                        .build(),
+                )
+                // Only matters on the way to a destination, so only shown then.
+                addItem(
+                    Row.Builder()
+                        .setTitle(carContext.getString(R.string.detour_row_title, settings.maxDetourKm))
+                        .addText(carContext.getString(R.string.detour_row_text))
+                        .setImage(icon(R.drawable.ic_detour))
+                        .setOnClickListener { screenManager.push(DetourScreen(carContext)) }
                         .build(),
                 )
             }

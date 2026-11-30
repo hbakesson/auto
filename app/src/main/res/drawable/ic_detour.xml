@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A road with a short side branch: "how far off the road". Same line style as the other icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Main road -->
+    <path
+        android:pathData="M18,42 V6"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Side branch -->
+    <path
+        android:pathData="M18,30 c0,-6 4,-10 12,-10 h6"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Destination dot at the end of the branch -->
+    <path
+        android:pathData="M39,20 m-3,0 a3,3 0 1 0 6,0 a3,3 0 1 0 -6,0 z"
+        android:fillColor="#FFFFFF" />
+</vector>
