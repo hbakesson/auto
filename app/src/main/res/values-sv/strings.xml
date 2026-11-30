@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Snabbstopp</string>
+    <string name="app_name">Tanka bil &amp; kropp</string>
     <string name="search_hint">Sök destination</string>
     <string name="fuel_title">Bensin</string>
     <string name="fuel_text">3 närmaste Circle K</string>

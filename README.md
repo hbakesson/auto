@@ -1,4 +1,4 @@
-# Quick Stop (Snabbstopp)
+# Tanka bil & kropp
 
 An Android Automotive OS (AAOS) app for cars with Google built-in, such as the Volvo XC40 (2024). It shows how far it is, and how long it takes to drive, to the nearest:
 
@@ -89,5 +89,4 @@ Production Volvo cars don't allow ADB sideloading. The usual way to install a th
 - Photon, Overpass and OSRM are free public services with no uptime guarantee. The OSRM demo server is meant for light use only. The app falls back from one to the other, but it can still fail with "Couldn't load stations". For dependable use, switch to a paid places API or host your own instance.
 - Photon ranks results by a mix of relevance and proximity. In areas where a chain's places are sparse, it can miss a nearby one; the Overpass fallback covers that only when Overpass is up.
 - Station coverage and names depend on how complete the OpenStreetMap data is.
-- The launcher icon is a placeholder.
 - After you pick a destination, the search field keeps the text you typed until you go back to the home screen. The car's host doesn't let the app replace text in a field that is showing. The destination row below the field shows what was picked.

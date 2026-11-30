@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A thin white location pin holding a small fuel pump, matching the line style of the
+  in-app icons. Everything sits inside the 66dp adaptive-icon safe zone.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Pin -->
+    <path
+        android:pathData="M54,23 a21,21 0 0 0 -21,21 c0,15 21,40 21,40 s21,-25 21,-40 a21,21 0 0 0 -21,-21 z"
+        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round" />
+    <!-- Pump body -->
+    <path
+        android:pathData="M47.5,32 h9 a1.5,1.5 0 0 1 1.5,1.5 v19 h-12 v-19 a1.5,1.5 0 0 1 1.5,-1.5 z"
+        android:fillColor="#FFA9C8E8" />
+    <!-- Pump display, cut out in the background colour -->
+    <path
+        android:pathData="M48.25,34.75 h7.5 v5.5 h-7.5 z"
+        android:fillColor="#FF26384A" />
+    <!-- Base -->
+    <path
+        android:pathData="M43.5,53 h17"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FFA9C8E8"
+        android:strokeLineCap="round" />
+    <!-- Hose -->
+    <path
+        android:pathData="M58,38.5 h1.8 a1.7,1.7 0 0 1 1.7,1.7 v7 a1.7,1.7 0 0 0 3.4,0 v-9.5 l-2.8,-2.8"
+        android:strokeWidth="2"
+        android:strokeColor="#FFA9C8E8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
