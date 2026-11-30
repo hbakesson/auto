@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nearest Circle K</string>
+    <string name="title">Nearest Circle K</string>
+    <string name="refresh">Refresh</string>
+    <string name="grant_permission">Grant access</string>
+    <string name="permission_needed">Location access is needed to find Circle K stations near you.</string>
+    <string name="no_location">Waiting for the car\'s location…</string>
+    <string name="no_stations">No Circle K stations found nearby.</string>
+    <string name="load_failed">Couldn\'t load stations. Check the connection and try again.</string>
+    <string name="retry">Retry</string>
+</resources>
