@@ -40,6 +40,14 @@ For an emulator that looks like the car's screen, Volvo publishes its own images
 2. Pick the **Automotive** category on the left and a device, for example *Automotive (1408p landscape)*.
 3. Select the Automotive image you downloaded and click **Finish**.
 
+#### Optional: a portrait device closer to the XC40
+The XC40's centre display is portrait, and `PlaceListMapTemplate` lays out the list and map differently in portrait. To test that layout, create a custom hardware profile:
+1. In **Create Virtual Device**, pick the **Automotive** category and click **New Hardware Profile**.
+2. Set **Device Type** to *Android Automotive*, the screen to **9"** at **768 × 1024**, and allow only the **Portrait** state.
+3. Select the new profile and the same Automotive image (API 35, Google Play, ARM 64). Name it, for example, `Volvo_XC40_Portrait_API_35`.
+
+The size and resolution are approximate. If Volvo's specification gives different values, use those.
+
 ### 3. Run the app
 1. Open this folder in Android Studio and wait for Gradle sync to finish.
 2. Select the emulator in the device list and click **Run ▶** with the `app` configuration. Alternatively, run `./gradlew installDebug` and open **Nearest Circle K** from the emulator's app launcher.
