@@ -38,6 +38,45 @@ class StationRepositoryTest {
     }
 
     @Test
+    fun parsePhoton_keepsOnlyCircleK_sortedByDistance_withAddress() {
+        val json = """
+            {"type":"FeatureCollection","features":[
+              {"type":"Feature","properties":{"osm_type":"N","osm_id":2,"name":"Circle K",
+                "street":"Birger Jarlsgatan","housenumber":"5","city":"Stockholm"},
+               "geometry":{"type":"Point","coordinates":[18.06,59.35]}},
+              {"type":"Feature","properties":{"osm_type":"W","osm_id":1,"name":"circle k Express"},
+               "geometry":{"type":"Point","coordinates":[18.07,59.33]}},
+              {"type":"Feature","properties":{"osm_type":"N","osm_id":3,"name":"Preem"},
+               "geometry":{"type":"Point","coordinates":[18.0686,59.3293]}},
+              {"type":"Feature","properties":{"osm_type":"N","osm_id":4,"name":"Circle K"}}
+            ]}
+        """.trimIndent()
+
+        val stations = StationRepository.parsePhoton(json, originLat, originLon)
+
+        assertEquals(listOf("way/1", "node/2"), stations.map { it.id })
+        assertEquals(59.35, stations[1].latitude, 1e-9) // GeoJSON is [lon, lat]
+        assertEquals(18.06, stations[1].longitude, 1e-9)
+        assertEquals("Birger Jarlsgatan 5, Stockholm", stations[1].address)
+        assertNull(stations[0].address)
+    }
+
+    @Test
+    fun merge_deduplicatesAcrossSources() {
+        val photon = StationRepository.parsePhoton(
+            """{"features":[{"properties":{"osm_type":"N","osm_id":7,"name":"Circle K"},
+               "geometry":{"coordinates":[18.07,59.33]}}]}""",
+            originLat, originLon,
+        )
+        val overpass = StationRepository.parse(
+            """{"elements":[{"type":"node","id":7,"lat":59.33,"lon":18.07,"tags":{}},
+               {"type":"node","id":8,"lat":59.40,"lon":18.10,"tags":{}}]}""",
+            originLat, originLon,
+        )
+        assertEquals(listOf("node/7", "node/8"), StationRepository.merge(photon, overpass).map { it.id })
+    }
+
+    @Test
     fun haversine_knownDistance() {
         // Stockholm -> Gothenburg is ~398 km great-circle.
         val d = StationRepository.haversineMeters(59.3293, 18.0686, 57.7089, 11.9746)

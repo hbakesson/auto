@@ -6,7 +6,7 @@ An Android Automotive OS (AAOS) app for cars with Google built-in, such as the V
 
 - The app is built with the [Car App Library](https://developer.android.com/training/cars/apps) (`androidx.car.app` 1.7.0). It uses the **POI** category.
 - The car's own templates host draws the map using `PlaceListMapTemplate`. The app supplies three rows, one marker each (labelled 1–3), and the host renders the rows as tappable buttons.
-- Station data comes from OpenStreetMap through the public [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API). This needs no API key. The app searches a 10 km radius first, then 30 km, then 80 km, until it has found three stations.
+- Station data comes from OpenStreetMap, with no API key. The app first asks the [Photon](https://photon.komoot.io) geocoder for Circle K fuel stations near the car, which takes one fast request. If Photon fails or finds fewer than three, it falls back to the public [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API). That search covers a 10 km radius first, then 30 km, then 80 km.
 - Tapping a station sends a `geo:` intent with `CarContext.ACTION_NAVIGATE` to the car's navigation app (Google Maps on Volvo).
 
 ## Requirements
@@ -62,7 +62,8 @@ The emulator has no real GPS.
 ### Troubleshooting
 | Symptom | Likely cause |
 |---|---|
-| "Couldn't load stations" | The free Overpass servers are overloaded. Wait a moment and tap **Retry**. |
+| "Couldn't load stations" | Both Photon and every Overpass server failed, or the emulator has no internet. Wait a moment and tap **Retry**. |
+| "Waiting for the car's location…" on a new emulator | Location is off for the driver profile, or the app lacks permission. Turn on location in the emulator's settings, tap **Grant access**, and set a location (step 4). |
 | "Waiting for the car's location…" | No location has been set. Do step 4, then tap **Retry**. |
 | Nothing happens when you tap a station | No navigation app is installed. This is common on images without Google Play. |
 
@@ -79,6 +80,7 @@ Production Volvo cars don't allow ADB sideloading. The usual way to install a th
 
 ## Known limitations
 
-- The public Overpass servers are sometimes overloaded. The app tries three servers in turn, but it can still fail with "Couldn't load stations". For dependable use, switch to a paid places API or host your own Overpass instance.
+- Photon and Overpass are free public services with no uptime guarantee. The app falls back from one to the other, but it can still fail with "Couldn't load stations". For dependable use, switch to a paid places API or host your own instance.
+- Photon ranks results by a mix of relevance and proximity. In areas where Circle K stations are sparse, it can miss a nearby one; the Overpass fallback covers that only when Overpass is up.
 - Station coverage and names depend on how complete the OpenStreetMap data is.
 - The launcher icon is a placeholder.
