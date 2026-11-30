@@ -26,6 +26,6 @@ class StationsCarAppService : CarAppService() {
     }
 
     override fun onCreateSession(): Session = object : Session() {
-        override fun onCreateScreen(intent: Intent): Screen = NearbyStationsScreen(carContext)
+        override fun onCreateScreen(intent: Intent): Screen = HomeScreen(carContext)
     }
 }

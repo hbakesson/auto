@@ -1,0 +1,205 @@
+package com.example.nearestcirclek
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.util.Log
+import androidx.annotation.DrawableRes
+import androidx.car.app.CarContext
+import androidx.car.app.Screen
+import androidx.car.app.model.Action
+import androidx.car.app.model.CarColor
+import androidx.car.app.model.CarIcon
+import androidx.car.app.model.ItemList
+import androidx.car.app.model.MessageTemplate
+import androidx.car.app.model.Row
+import androidx.car.app.model.SearchTemplate
+import androidx.car.app.model.Template
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.IconCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * The start screen: the car's own search field (with the host's voice input) on top, and
+ * two large buttons below it: a fuel pump for Circle K and a burger for Max/McDonald's.
+ *
+ * Typing replaces the buttons with matching destinations. Picking one makes the buttons
+ * search near that destination instead of near the car.
+ */
+class HomeScreen(carContext: CarContext) : Screen(carContext) {
+
+    private val locationProvider = LocationProvider(carContext)
+    private val destinationSearch = DestinationSearch()
+
+    private var destination: Destination? = null
+    private var query = ""
+    private var searchResults: List<Destination> = emptyList()
+    private var searching = false
+    private var searchFailed = false
+    private var searchJob: Job? = null
+
+    // Biases destination search towards where the car is.
+    private var carLat: Double? = null
+    private var carLon: Double? = null
+
+    init {
+        if (hasLocationPermission()) fetchCarLocation()
+    }
+
+    // MessageTemplate.setTitle/setHeaderAction are deprecated in favour of setHeader(Header),
+    // which needs a newer Car API level than the car's host may offer; keep the old calls.
+    @Suppress("DEPRECATION")
+    override fun onGetTemplate(): Template {
+        if (!hasLocationPermission()) {
+            return MessageTemplate.Builder(carContext.getString(R.string.permission_needed))
+                .setTitle(carContext.getString(R.string.app_name))
+                .setHeaderAction(Action.APP_ICON)
+                .addAction(
+                    Action.Builder()
+                        .setTitle(carContext.getString(R.string.grant_permission))
+                        .setOnClickListener { requestPermission() }
+                        .build(),
+                )
+                .build()
+        }
+
+        val builder = SearchTemplate.Builder(searchCallback)
+            .setHeaderAction(Action.APP_ICON)
+            .setSearchHint(carContext.getString(R.string.search_hint))
+            // The host ignores new initial text while the field is showing, so after a pick the
+            // typed text stays until the template is shown again (e.g. after Back from results).
+            .setInitialSearchText(query.ifBlank { destination?.name.orEmpty() })
+            .setShowKeyboardByDefault(false)
+
+        if (query.isNotBlank() && searching) return builder.setLoading(true).build()
+        return builder.setItemList(if (query.isBlank()) homeItems() else searchItems()).build()
+    }
+
+    private fun homeItems(): ItemList {
+        val near = destination?.let { carContext.getString(R.string.near_destination, it.name) }
+            ?: carContext.getString(R.string.near_car)
+        return ItemList.Builder().apply {
+            destination?.let { dest ->
+                addItem(
+                    Row.Builder()
+                        .setTitle(dest.name)
+                        .addText(carContext.getString(R.string.destination_clear))
+                        .setImage(icon(R.drawable.ic_destination))
+                        .setOnClickListener {
+                            destination = null
+                            invalidate()
+                        }
+                        .build(),
+                )
+            }
+            addItem(categoryRow(R.drawable.ic_fuel_pump, R.string.fuel_title, R.string.fuel_text, near, Category.FUEL))
+            addItem(categoryRow(R.drawable.ic_burger, R.string.burger_title, R.string.burger_text, near, Category.BURGER))
+        }.build()
+    }
+
+    private fun categoryRow(
+        @DrawableRes iconRes: Int,
+        titleRes: Int,
+        textRes: Int,
+        near: String,
+        category: Category,
+    ): Row = Row.Builder()
+        .setTitle(carContext.getString(titleRes))
+        .addText(carContext.getString(textRes))
+        .addText(near)
+        .setImage(icon(iconRes), Row.IMAGE_TYPE_LARGE)
+        .setOnClickListener { screenManager.push(ResultsScreen(carContext, category, destination)) }
+        .build()
+
+    private fun searchItems(): ItemList {
+        val items = ItemList.Builder().setNoItemsMessage(
+            carContext.getString(if (searchFailed) R.string.search_failed else R.string.no_destinations),
+        )
+        for (result in searchResults) {
+            items.addItem(
+                Row.Builder()
+                    .setTitle(result.name)
+                    .apply { result.description?.let { addText(it) } }
+                    .setImage(icon(R.drawable.ic_destination))
+                    .setOnClickListener {
+                        destination = result
+                        query = ""
+                        searchResults = emptyList()
+                        invalidate()
+                    }
+                    .build(),
+            )
+        }
+        return items.build()
+    }
+
+    private val searchCallback = object : SearchTemplate.SearchCallback {
+        override fun onSearchTextChanged(searchText: String) = search(searchText, debounce = true)
+        override fun onSearchSubmitted(searchText: String) = search(searchText, debounce = false)
+    }
+
+    private fun search(text: String, debounce: Boolean) {
+        searchJob?.cancel()
+        query = text
+        if (text.isBlank()) {
+            searching = false
+            searchResults = emptyList()
+            invalidate()
+            return
+        }
+        searchJob = lifecycleScope.launch {
+            if (debounce) delay(SEARCH_DEBOUNCE_MS)
+            searching = true
+            invalidate()
+            try {
+                searchResults = destinationSearch.search(text.trim(), carLat, carLon)
+                searchFailed = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Destination search failed", e)
+                searchResults = emptyList()
+                searchFailed = true
+            }
+            searching = false
+            invalidate()
+        }
+    }
+
+    private fun fetchCarLocation() {
+        lifecycleScope.launch {
+            locationProvider.current()?.let {
+                carLat = it.latitude
+                carLon = it.longitude
+            }
+        }
+    }
+
+    private fun icon(@DrawableRes res: Int): CarIcon =
+        CarIcon.Builder(IconCompat.createWithResource(carContext, res))
+            .setTint(CarColor.DEFAULT)
+            .build()
+
+    private fun requestPermission() {
+        carContext.requestPermissions(LOCATION_PERMISSIONS) { granted, _ ->
+            if (granted.isNotEmpty()) {
+                fetchCarLocation()
+                invalidate()
+            }
+        }
+    }
+
+    private fun hasLocationPermission(): Boolean = LOCATION_PERMISSIONS.any {
+        ContextCompat.checkSelfPermission(carContext, it) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private companion object {
+        const val TAG = "NearbyStations"
+        const val SEARCH_DEBOUNCE_MS = 500L
+        val LOCATION_PERMISSIONS =
+            listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+}

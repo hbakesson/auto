@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Location pin in the same line style as ic_fuel_pump and ic_burger. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M24,6 a12,12 0 0 0 -12,12 c0,9 12,23 12,23 s12,-14 12,-23 a12,12 0 0 0 -12,-12 z"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M24,14 a4,4 0 1 0 0,8 a4,4 0 1 0 0,-8 z"
+        android:fillColor="#FFFFFF" />
+</vector>

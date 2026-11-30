@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stylised hamburger: thin, rounded line art matching ic_fuel_pump. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Top bun -->
+    <path
+        android:pathData="M9,23 a15,12 0 0 1 30,0 z"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <!-- Sesame seeds -->
+    <path
+        android:pathData="M18,15.5 m-1.2,0 a1.2,1.2 0 1 0 2.4,0 a1.2,1.2 0 1 0 -2.4,0 z M24,13 m-1.2,0 a1.2,1.2 0 1 0 2.4,0 a1.2,1.2 0 1 0 -2.4,0 z M30,15.5 m-1.2,0 a1.2,1.2 0 1 0 2.4,0 a1.2,1.2 0 1 0 -2.4,0 z"
+        android:fillColor="#FFFFFF" />
+    <!-- Lettuce -->
+    <path
+        android:pathData="M8,27.5 q2,-2 4,0 t4,0 t4,0 t4,0 t4,0 t4,0 t4,0 t4,0"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Patty -->
+    <path
+        android:pathData="M10.5,31 h27 a2.5,2.5 0 0 1 0,5 h-27 a2.5,2.5 0 0 1 0,-5 z"
+        android:fillColor="#FFFFFF" />
+    <!-- Bottom bun -->
+    <path
+        android:pathData="M9,39 h30 a3,3 0 0 1 -3,3 h-24 a3,3 0 0 1 -3,-3 z"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+</vector>

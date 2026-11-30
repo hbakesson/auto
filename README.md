@@ -1,12 +1,18 @@
-# Nearest Circle K
+# Quick Stop (Snabbstopp)
 
-An Android Automotive OS (AAOS) app for cars with Google built-in, such as the Volvo XC40 (2024). It shows a map with the three nearest Circle K fuel stations. Tap a station to start navigation to it in the car's navigation app.
+An Android Automotive OS (AAOS) app for cars with Google built-in, such as the Volvo XC40 (2024). It shows how far it is, and how long it takes to drive, to the nearest:
+
+- **Fuel pump:** the three nearest Circle K stations.
+- **Burger:** the three nearest Max restaurants, followed by the nearest McDonald's.
+
+The search field at the top takes a destination, by typing or with the car's voice input. Once you pick one, both buttons search near that destination instead of near the car. Distances and times are always counted from the car. Tap a place to navigate to it in the car's navigation app.
 
 ## How it works
 
 - The app is built with the [Car App Library](https://developer.android.com/training/cars/apps) (`androidx.car.app` 1.7.0). It uses the **POI** category.
-- The car's own templates host draws the map using `PlaceListMapTemplate`. The app supplies three rows, one marker each (labelled 1–3), and the host renders the rows as tappable buttons.
-- Station data comes from OpenStreetMap, with no API key. The app first asks the [Photon](https://photon.komoot.io) geocoder for Circle K fuel stations near the car, which takes one fast request. If Photon fails or finds fewer than three, it falls back to the public [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API). That search covers a 10 km radius first, then 30 km, then 80 km.
+- The car's own templates host draws everything in the car's style. The home screen is a `SearchTemplate` with two large stylised icons: a fuel pump and a burger. The icons are vector drawables, Android's equivalent of SVG. Results appear in a `PlaceListMapTemplate` with numbered markers, and the extra McDonald's is marked **M**.
+- Place data comes from OpenStreetMap, with no API key. The app first asks the [Photon](https://photon.komoot.io) geocoder for places of the chain near the search point, which takes one fast request. Destination search uses Photon too.
+- Driving distance and time come from the public [OSRM](https://project-osrm.org) demo server, in one request for all places. If OSRM is unavailable, the app shows straight-line distance only. If Photon fails or finds fewer than three, it falls back to the public [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API). That search covers a 10 km radius first, then 30 km, then 80 km.
 - Tapping a station sends a `geo:` intent with `CarContext.ACTION_NAVIGATE` to the car's navigation app (Google Maps on Volvo).
 
 ## Requirements
@@ -62,7 +68,7 @@ The emulator has no real GPS.
 ### Troubleshooting
 | Symptom | Likely cause |
 |---|---|
-| "Couldn't load stations" | Both Photon and every Overpass server failed, or the emulator has no internet. Wait a moment and tap **Retry**. |
+| "Couldn't load places" | Both Photon and every Overpass server failed, or the emulator has no internet. Wait a moment and tap **Retry**. |
 | "Waiting for the car's location…" on a new emulator | Location is off for the driver profile, or the app lacks permission. Turn on location in the emulator's settings, tap **Grant access**, and set a location (step 4). |
 | "Waiting for the car's location…" | No location has been set. Do step 4, then tap **Retry**. |
 | Nothing happens when you tap a station | No navigation app is installed. This is common on images without Google Play. |
@@ -80,7 +86,8 @@ Production Volvo cars don't allow ADB sideloading. The usual way to install a th
 
 ## Known limitations
 
-- Photon and Overpass are free public services with no uptime guarantee. The app falls back from one to the other, but it can still fail with "Couldn't load stations". For dependable use, switch to a paid places API or host your own instance.
-- Photon ranks results by a mix of relevance and proximity. In areas where Circle K stations are sparse, it can miss a nearby one; the Overpass fallback covers that only when Overpass is up.
+- Photon, Overpass and OSRM are free public services with no uptime guarantee. The OSRM demo server is meant for light use only. The app falls back from one to the other, but it can still fail with "Couldn't load stations". For dependable use, switch to a paid places API or host your own instance.
+- Photon ranks results by a mix of relevance and proximity. In areas where a chain's places are sparse, it can miss a nearby one; the Overpass fallback covers that only when Overpass is up.
 - Station coverage and names depend on how complete the OpenStreetMap data is.
 - The launcher icon is a placeholder.
+- After you pick a destination, the search field keeps the text you typed until you go back to the home screen. The car's host doesn't let the app replace text in a field that is showing. The destination row below the field shows what was picked.

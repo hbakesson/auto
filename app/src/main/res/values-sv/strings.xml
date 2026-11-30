@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Snabbstopp</string>
+    <string name="search_hint">Sök destination</string>
+    <string name="fuel_title">Bensin</string>
+    <string name="fuel_text">3 närmaste Circle K</string>
+    <string name="burger_title">Hamburgare</string>
+    <string name="burger_text">3 närmaste Max + närmaste McDonald\'s</string>
+    <string name="near_car">Nära dig</string>
+    <string name="near_destination">Nära %1$s</string>
+    <string name="destination_clear">Tryck för att söka nära dig i stället</string>
+    <string name="results_fuel">Circle K</string>
+    <string name="results_burger">Max &amp; McDonald\'s</string>
+    <string name="no_destinations">Inga platser hittades. Prova en annan sökning.</string>
+    <string name="search_failed">Sökningen misslyckades. Kontrollera anslutningen.</string>
+    <string name="refresh">Uppdatera</string>
+    <string name="grant_permission">Ge åtkomst</string>
+    <string name="permission_needed">Appen behöver platsåtkomst för att hitta ställen nära dig.</string>
+    <string name="no_location">Väntar på bilens position…</string>
+    <string name="no_stations">Inget hittades i närheten.</string>
+    <string name="load_failed">Kunde inte ladda platser. Kontrollera anslutningen och försök igen.</string>
+    <string name="retry">Försök igen</string>
+</resources>
