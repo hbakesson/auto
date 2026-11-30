@@ -2,6 +2,8 @@ package com.example.nearestcirclek
 
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
@@ -60,6 +62,32 @@ class StationRepository(
             }
         }
 
+    /**
+     * Places of [brand] within [Corridor.WIDTH_METERS] of the route [line], sorted by distance
+     * from the route (stored in [Station.distanceMeters]). The route is searched in pieces,
+     * one Photon request each, in parallel. There is no Overpass fallback here: its public
+     * servers are too slow for several requests at once.
+     */
+    suspend fun alongRoute(brand: Brand, line: List<LatLon>): List<Station> = withContext(Dispatchers.IO) {
+        val pieces = Corridor.segments(line, Corridor.segmentCount(line)).map { segment ->
+            async {
+                runCatching {
+                    val url = photonUrl(brand, segment.midLat, segment.midLon, PHOTON_SEGMENT_LIMIT) +
+                        "&bbox=${segment.minLon},${segment.minLat},${segment.maxLon},${segment.maxLat}"
+                    parsePhoton(Http.get(url), segment.midLat, segment.midLon, brand)
+                }
+            }
+        }.awaitAll()
+        if (pieces.all { it.isFailure }) throw pieces.first().exceptionOrNull()!!
+        pieces.forEach { r -> r.exceptionOrNull()?.let { Log.w(TAG, "Photon failed for a route piece", it) } }
+
+        pieces.flatMap { it.getOrDefault(emptyList()) }
+            .distinctBy { it.id }
+            .map { it.copy(distanceMeters = Corridor.distanceToLineMeters(it.latitude, it.longitude, line)) }
+            .filter { it.distanceMeters <= Corridor.WIDTH_METERS }
+            .sortedBy { it.distanceMeters }
+    }
+
     private fun nearestFromOverpass(brand: Brand, latitude: Double, longitude: Double, count: Int): List<Station> {
         var result = emptyList<Station>()
         for (radius in radiiMeters) {
@@ -90,6 +118,7 @@ class StationRepository(
     companion object {
         private const val TAG = "NearbyStations"
         private const val PHOTON_LIMIT = 30
+        private const val PHOTON_SEGMENT_LIMIT = 20
 
         internal fun buildQuery(brand: Brand, lat: Double, lon: Double, radius: Int): String {
             val around = "around:$radius,$lat,$lon"

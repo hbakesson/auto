@@ -9,12 +9,15 @@
     <string name="combo_title">Bensin + Hamburgare</string>
     <string name="combo_text">Circle K med Max eller McDonald\'s intill</string>
     <string name="near_car">Nära dig</string>
-    <string name="near_destination">Nära %1$s</string>
+    <string name="toward_destination">På väg mot %1$s</string>
     <string name="destination_clear">Tryck för att söka nära dig i stället</string>
     <string name="results_fuel">Circle K</string>
     <string name="results_burger">Max &amp; McDonald\'s</string>
     <string name="results_combo">Bensin + Hamburgare</string>
     <string name="no_combos">Ingen Circle K med hamburgare intill hittades i närheten.</string>
+    <string name="no_along_route">Inget hittades längs vägen.</string>
+    <string name="detour_title">%1$s +%2$d min</string>
+    <string name="route_failed">Kunde inte hitta en väg till destinationen. Försök igen.</string>
     <string name="no_destinations">Inga platser hittades. Prova en annan sökning.</string>
     <string name="search_failed">Sökningen misslyckades. Kontrollera anslutningen.</string>
     <string name="refresh">Uppdatera</string>

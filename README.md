@@ -8,7 +8,13 @@ An Android Automotive OS (AAOS) app for cars with Google built-in, such as the V
 
 Result rows show only the name, distance and driving time, so all four results fit in the portrait map panel without scrolling. The address is shown only when there are three results.
 
-The search field at the top takes a destination, by typing or with the car's voice input. Once you pick one, both buttons search near that destination instead of near the car. Distances and times are always counted from the car. Tap a place to navigate to it in the car's navigation app.
+The search field at the top takes a destination, by typing or with the car's voice input. Once you pick one, all three buttons look for places **on the way** there instead of near the car:
+
+- The app gets the driving route from OSRM and searches Photon in up to six pieces along it. Only places within 2 km of the road count.
+- One OSRM table request then gives, for each place, the drive from the car and the **detour**: car → place → destination, minus car → destination.
+- The places with the smallest detour are kept and listed in the order you reach them. A row shows the detour in its title, for example "Max +2 min", and nothing when the detour is under a minute. When the full name plus detour is too wide, McDonald's is shortened to "McD".
+
+Distances and times are always counted from the car. Tap a place to navigate to it in the car's navigation app.
 
 ## How it works
 

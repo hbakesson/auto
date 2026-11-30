@@ -79,7 +79,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     private fun homeItems(): ItemList {
-        val near = destination?.let { carContext.getString(R.string.near_destination, it.name) }
+        val near = destination?.let { carContext.getString(R.string.toward_destination, it.name) }
             ?: carContext.getString(R.string.near_car)
         return ItemList.Builder().apply {
             destination?.let { dest ->

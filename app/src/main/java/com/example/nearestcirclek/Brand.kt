@@ -10,6 +10,8 @@ package com.example.nearestcirclek
  */
 enum class Brand(
     val displayName: String,
+    /** Used where the full name plus a detour ("McDonald's +3 min") is too wide for a row. */
+    val shortName: String = displayName,
     val photonQuery: String,
     val amenity: String,
     val nameMatch: Regex,
@@ -32,6 +34,7 @@ enum class Brand(
     ),
     MCDONALDS(
         displayName = "McDonald's",
+        shortName = "McD",
         photonQuery = "mcdonald's",
         amenity = "fast_food",
         nameMatch = Regex("""mc\s*donald""", RegexOption.IGNORE_CASE),

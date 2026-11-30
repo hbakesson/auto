@@ -30,6 +30,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * A host-drawn map with the nearest places for a [Category], each showing driving distance
@@ -76,7 +77,11 @@ class ResultsScreen(
         UiState.Loading -> mapTemplate().setLoading(true).build()
 
         is UiState.Loaded -> {
-            val noItems = if (category.pairedWith.isEmpty()) R.string.no_stations else R.string.no_combos
+            val noItems = when {
+                destination != null -> R.string.no_along_route
+                category.pairedWith.isEmpty() -> R.string.no_stations
+                else -> R.string.no_combos
+            }
             val items = ItemList.Builder().setNoItemsMessage(carContext.getString(noItems))
             var number = 0
             for (station in s.stations) {
@@ -109,7 +114,7 @@ class ResultsScreen(
                 Category.COMBO -> R.string.results_combo
             },
         )
-        return destination?.let { "$base · ${carContext.getString(R.string.near_destination, it.name)}" } ?: base
+        return destination?.let { "$base · ${carContext.getString(R.string.toward_destination, it.name)}" } ?: base
     }
 
     private fun mapTemplate() = PlaceListMapTemplate.Builder()
@@ -166,7 +171,19 @@ class ResultsScreen(
      * names the burger chain next door instead. "Circle K + McDonald's" is too wide for the
      * portrait map panel: it wraps, and four rows no longer fit without scrolling.
      */
-    private fun title(station: Station): String = station.nearbyFood?.brand?.displayName ?: station.name
+    private fun title(station: Station): String {
+        // The chain name, not the OSM name: "Circle K Boländerna +2 min" wraps in the panel.
+        // The map marker and the address line show which one it is.
+        val brand = station.nearbyFood?.brand ?: station.brand
+        // On the way to a destination, show what the stop costs: "Max +3 min". Nothing when
+        // it's under a minute, i.e. right on the way.
+        val detourMinutes = station.detourSeconds?.let { (it / 60).roundToInt() } ?: 0
+        return if (detourMinutes >= 1) {
+            carContext.getString(R.string.detour_title, brand.shortName, detourMinutes)
+        } else {
+            brand.displayName
+        }
+    }
 
     private fun navigateTo(station: Station) {
         val uri = ("geo:${station.latitude},${station.longitude}" +
@@ -193,6 +210,9 @@ class ResultsScreen(
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: RouteUnavailableException) {
+                Log.w(TAG, "No route to the destination", e)
+                UiState.Error(R.string.route_failed)
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to load places", e)
                 UiState.Error(R.string.load_failed)
@@ -201,23 +221,77 @@ class ResultsScreen(
         }
     }
 
+    private suspend fun findStations(carLat: Double, carLon: Double): List<Station> {
+        val dest = destination ?: return nearCar(carLat, carLon)
+        return alongRoute(LatLon(carLat, carLon), LatLon(dest.latitude, dest.longitude))
+    }
+
     /**
-     * Finds the places for every brand in the category, then adds driving distance and time.
-     * Near the car, a few extra candidates are fetched and the fastest to drive to are kept,
-     * since the straight-line nearest isn't always the quickest to reach.
+     * With a destination: places within [Corridor.WIDTH_METERS] of the driving route, ranked
+     * by the detour a stop adds, so the list has no needless detours. The chosen places are
+     * then listed in the order you reach them.
      */
-    private suspend fun findStations(carLat: Double, carLon: Double): List<Station> = coroutineScope {
-        val centerLat = destination?.latitude ?: carLat
-        val centerLon = destination?.longitude ?: carLon
-        val extra = if (destination == null) EXTRA_CANDIDATES else 0
+    private suspend fun alongRoute(car: LatLon, dest: LatLon): List<Station> = coroutineScope {
+        val path = try {
+            routeRepository.path(car, dest)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw RouteUnavailableException(e)
+        }
+        val fetch: suspend (Brand) -> List<Station> = { brand -> stationRepository.alongRoute(brand, path.points) }
 
         val candidates = if (category.pairedWith.isEmpty()) {
+            category.brands.map { (brand, _) -> async { runCatching { fetch(brand) } } }
+                .awaitAll().orFailIfAllFailed()
+        } else {
+            category.brands.map { (brand, _) -> pairWithFood(brand, fetch) }
+        }
+            // OSRM's table is limited in size; keep the places closest to the road.
+            .let { lists -> lists.map { it.take(MAX_VIA_CANDIDATES / lists.size) } }
+
+        val via = try {
+            routeRepository.via(car, dest, candidates.flatten().map { it.latitude to it.longitude })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Detour lookup failed; ordering by distance from the route", e)
+            null
+        }
+
+        var index = 0
+        candidates.mapIndexed { i, list ->
+            list.map { station ->
+                val v = via?.getOrNull(index++)
+                station.copy(
+                    driveMeters = v?.toPlace?.meters,
+                    driveSeconds = v?.toPlace?.seconds,
+                    detourSeconds = v?.detourSeconds,
+                )
+            }
+                .sortedBy { it.detourSeconds ?: Double.MAX_VALUE } // stable: ties keep road distance order
+                .take(category.brands[i].second)
+                .sortedBy { it.driveSeconds ?: Double.MAX_VALUE }
+        }.flatten()
+    }
+
+    /**
+     * Without a destination: the places nearest the car. A few extra candidates are fetched
+     * and the fastest to drive to are kept, since the straight-line nearest isn't always the
+     * quickest to reach.
+     */
+    private suspend fun nearCar(carLat: Double, carLon: Double): List<Station> = coroutineScope {
+        val candidates = if (category.pairedWith.isEmpty()) {
             category.brands.map { (brand, count) ->
-                async { runCatching { stationRepository.nearest(brand, centerLat, centerLon, count + extra) } }
+                async { runCatching { stationRepository.nearest(brand, carLat, carLon, count + EXTRA_CANDIDATES) } }
             }.awaitAll().orFailIfAllFailed()
         } else {
             category.brands.map { (brand, count) ->
-                comboCandidates(brand, centerLat, centerLon).take(count + extra)
+                pairWithFood(brand) { b ->
+                    // A wide pool of each chain, taking whatever Photon finds (no slow Overpass).
+                    val size = if (b == brand) COMBO_STATION_POOL else COMBO_FOOD_POOL
+                    stationRepository.nearest(b, carLat, carLon, size, required = 1)
+                }.take(count + EXTRA_CANDIDATES)
             }
         }
 
@@ -232,35 +306,25 @@ class ResultsScreen(
 
         var index = 0
         candidates.mapIndexed { i, list ->
-            val withRoutes = list.map { station ->
+            list.map { station ->
                 val route = routes?.getOrNull(index++)
                 station.copy(driveMeters = route?.meters, driveSeconds = route?.seconds)
             }
-            val ordered = if (destination == null) {
-                withRoutes.sortedBy { it.driveSeconds ?: Double.MAX_VALUE }
-            } else {
-                withRoutes
-            }
-            ordered.take(category.brands[i].second)
+                .sortedBy { it.driveSeconds ?: Double.MAX_VALUE }
+                .take(category.brands[i].second)
         }.flatten()
     }
 
     /**
-     * Places of [brand] near the centre that have one of the category's paired chains next
-     * door. Fetches a wide set of both and pairs them locally, so it costs one request per chain.
+     * Places of [brand] that have one of the category's paired chains next door. Fetches a
+     * wide set of each chain with [fetch] and pairs them locally, so it costs one search per
+     * chain rather than one per station.
      */
-    private suspend fun comboCandidates(brand: Brand, centerLat: Double, centerLon: Double): List<Station> =
+    private suspend fun pairWithFood(brand: Brand, fetch: suspend (Brand) -> List<Station>): List<Station> =
         coroutineScope {
-            val stations = async {
-                stationRepository.nearest(brand, centerLat, centerLon, COMBO_STATION_POOL, required = 1)
-            }
-            val food = category.pairedWith.map { foodBrand ->
-                async {
-                    runCatching {
-                        stationRepository.nearest(foodBrand, centerLat, centerLon, COMBO_FOOD_POOL, required = 1)
-                    }
-                }
-            }.awaitAll().orFailIfAllFailed().flatten()
+            val stations = async { fetch(brand) }
+            val food = category.pairedWith.map { foodBrand -> async { runCatching { fetch(foodBrand) } } }
+                .awaitAll().orFailIfAllFailed().flatten()
             Combos.pair(stations.await(), food)
         }
 
@@ -276,8 +340,14 @@ class ResultsScreen(
         const val EXTRA_CANDIDATES = 3
         const val SEPARATOR = " · "
 
-        // How many stations and food places to fetch around the centre before pairing.
+        // How many stations and food places to fetch around the car before pairing.
         const val COMBO_STATION_POOL = 25
         const val COMBO_FOOD_POOL = 50
+
+        // The OSRM demo server's table limit is 100 coordinates; car and destination use two.
+        const val MAX_VIA_CANDIDATES = 60
     }
 }
+
+/** OSRM could not route from the car to the destination. */
+private class RouteUnavailableException(cause: Throwable) : Exception(cause)

@@ -9,12 +9,15 @@
     <string name="combo_title">Fuel + Burgers</string>
     <string name="combo_text">Circle K with Max or McDonald\'s next door</string>
     <string name="near_car">Near you</string>
-    <string name="near_destination">Near %1$s</string>
+    <string name="toward_destination">On the way to %1$s</string>
     <string name="destination_clear">Tap to search near you instead</string>
     <string name="results_fuel">Circle K</string>
     <string name="results_burger">Max &amp; McDonald\'s</string>
     <string name="results_combo">Fuel + Burgers</string>
     <string name="no_combos">No Circle K with a burger place next door found nearby.</string>
+    <string name="no_along_route">Nothing found along the way.</string>
+    <string name="detour_title">%1$s +%2$d min</string>
+    <string name="route_failed">Couldn\'t find a route to the destination. Try again.</string>
     <string name="no_destinations">No places found. Try another search.</string>
     <string name="search_failed">Search failed. Check the connection.</string>
     <string name="refresh">Refresh</string>
