@@ -13,7 +13,7 @@ An Android Automotive OS (AAOS) app for cars with Google built-in, such as the V
 
 - Android Studio. Its bundled JDK is used for the command-line builds below.
 - Android SDK platform 37.
-- To run on an emulator: an **Android Automotive** system image. Install one in Android Studio under SDK Manager → SDK Platforms → "Show package details" → *Android Automotive with Google APIs*. Volvo also publishes its own emulator images through an SDK update site.
+- To run on an emulator: an **Android Automotive** system image (see [Testing on the emulator](#testing-on-the-emulator)).
 
 ## Build & test
 
@@ -25,7 +25,40 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew installDebug         # onto a running AAOS emulator
 ```
 
-To set a location on the emulator, open Extended controls → Location.
+## Testing on the emulator
+
+### 1. Install an Automotive system image
+1. Open **Android Studio → Settings → Languages & Frameworks → Android SDK** (or use the SDK Manager icon).
+2. On the **SDK Platforms** tab, tick **Show Package Details** in the bottom-right corner.
+3. Expand the newest Android version that has an Automotive image and select **Android Automotive with Google Play, ARM 64 v8a System Image**. Choose ARM 64 on Apple Silicon Macs. The Google Play variant includes Google Maps, so tapping a station actually starts navigation.
+4. Click **Apply** to download it.
+
+For an emulator that looks like the car's screen, Volvo publishes its own images through an extra SDK update site. The instructions are on the Volvo Cars developer portal (developer.volvocars.com).
+
+### 2. Create the virtual device
+1. Go to **Device Manager → + → Create Virtual Device**.
+2. Pick the **Automotive** category on the left and a device, for example *Automotive (1408p landscape)*.
+3. Select the Automotive image you downloaded and click **Finish**.
+
+### 3. Run the app
+1. Open this folder in Android Studio and wait for Gradle sync to finish.
+2. Select the emulator in the device list and click **Run ▶** with the `app` configuration. Alternatively, run `./gradlew installDebug` and open **Nearest Circle K** from the emulator's app launcher.
+3. Tap **Grant access** and allow location access.
+
+### 4. Set a location
+The emulator has no real GPS.
+1. Click **⋯ (Extended controls)** in the emulator's side panel and choose **Location**.
+2. Search for or click a place on the map, for example in Stockholm, and click **Set location**.
+3. Tap **Refresh** in the app.
+
+### Troubleshooting
+| Symptom | Likely cause |
+|---|---|
+| "Couldn't load stations" | The free Overpass servers are overloaded. Wait a moment and tap **Retry**. |
+| "Waiting for the car's location…" | No location has been set. Do step 4, then tap **Retry**. |
+| Nothing happens when you tap a station | No navigation app is installed. This is common on images without Google Play. |
+
+To see the app's logs, filter Logcat on `tag:NearbyStations`.
 
 ## Getting it into the XC40
 

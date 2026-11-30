@@ -16,7 +16,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew testDebugUnitTest
 ./gradlew testDebugUnitTest --tests "com.example.nearestcirclek.StationRepositoryTest.parse_deduplicatesElementsMatchedByBothQueries"
 ./gradlew lintDebug          # keep this clean; suppressions in the manifest are deliberate
-./gradlew installDebug       # needs an Android Automotive emulator; only a phone image is installed now (see README)
+./gradlew installDebug       # needs an Android Automotive emulator; only a phone image is installed now (setup steps in README)
 ```
 
 ## Architecture
@@ -33,5 +33,6 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 - **Template refresh limits.** The host limits how often templates may change. A Loading → content transition on the same template type is allowed. Avoid pushing extra screens or rebuilding templates in quick succession.
 - **Release `HostValidator`.** It uses `res/values/hosts_allowlist.xml`, which is copied from the Car App Library's private `hosts_allowlist_sample`. Re-sync it when you upgrade `androidx.car.app`. Debug builds allow all hosts.
 - **Build setup.** AGP 9 has built-in Kotlin, so don't apply `org.jetbrains.kotlin.android`. Versions live in `gradle/libs.versions.toml`.
+- Logs use the tag `NearbyStations`; in Logcat, filter on `tag:NearbyStations`.
 - A "Couldn't load stations" error is usually the public Overpass servers being at capacity, not a code bug. Check with `curl` before debugging. The endpoint list is in `StationRepository`.
 - **Application ID.** `applicationId` is still `com.example.nearestcirclek`. Change it before any Play upload.
