@@ -1,4 +1,4 @@
-# Tanka bil & kropp
+# Soppa
 
 An Android Automotive OS (AAOS) app for cars with Google built-in, such as the Volvo XC40 (2024). It shows how far it is, and how long it takes to drive, to the nearest:
 

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-An Android Automotive OS app, "Tanka bil & kropp" (the same name in every language), written in Kotlin with a single `:app` module. It shows driving distance and time to the nearest Circle K stations (fuel button), or to the nearest Max restaurants plus the nearest McDonald's (burger button). Results can be searched near the car or near a destination the driver searched for. The target car is a Volvo XC40 (2024) with Google built-in. See README.md for distribution notes: the app reaches the car through Play internal testing, not ADB.
+An Android Automotive OS app, "Soppa" (the same name in every language), written in Kotlin with a single `:app` module. It shows driving distance and time to the nearest Circle K stations (fuel button), or to the nearest Max restaurants plus the nearest McDonald's (burger button). Results can be searched near the car or near a destination the driver searched for. The target car is a Volvo XC40 (2024) with Google built-in. See README.md for distribution notes: the app reaches the car through Play internal testing, not ADB.
 
 ## Commands
 
