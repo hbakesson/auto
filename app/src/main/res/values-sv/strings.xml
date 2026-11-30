@@ -24,6 +24,8 @@
     <string name="route_failed">Kunde inte hitta en väg till destinationen. Försök igen.</string>
     <string name="no_destinations">Inga platser hittades. Prova en annan sökning.</string>
     <string name="search_failed">Sökningen misslyckades. Kontrollera anslutningen.</string>
+    <string name="search_failed_press_search">Sökningen svarar inte. Tryck för att prova en annan tjänst.</string>
+    <string name="search_fallback_title">Sök efter \"%1$s\"</string>
     <string name="refresh">Uppdatera</string>
     <string name="grant_permission">Ge åtkomst</string>
     <string name="permission_needed">Appen behöver platsåtkomst för att hitta ställen nära dig.</string>

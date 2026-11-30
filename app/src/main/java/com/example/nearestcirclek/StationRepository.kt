@@ -18,12 +18,14 @@ import kotlin.math.sqrt
  * Finds places of a [Brand] in OpenStreetMap data, with no API key.
  *
  * The primary source is the Photon geocoder (one fast request biased towards the search
- * centre). If Photon fails or finds too few places, the public Overpass API is tried,
+ * centre). If Photon is unreachable, [Nominatim] is asked instead (rate limited to one
+ * request a second). If that still gives too few places, the public Overpass API is tried,
  * widening the radius until enough are found. Overpass is exact but its public servers
- * are often at capacity, so it is only the fallback.
+ * are often at capacity, so it is the last resort.
  */
 class StationRepository(
     private val photonEndpoint: String = "https://photon.komoot.io/api/",
+    private val nominatim: Nominatim = Nominatim(),
     private val overpassEndpoints: List<String> = listOf(
         "https://overpass-api.de/api/interpreter",
         "https://overpass.private.coffee/api/interpreter",
@@ -34,7 +36,7 @@ class StationRepository(
 
     /**
      * Up to [count] places of [brand] nearest to the given point, by straight-line distance.
-     * Overpass is only tried if Photon fails or returns fewer than [required] places.
+     * The fallbacks are only tried if Photon fails or returns fewer than [required] places.
      */
     suspend fun nearest(
         brand: Brand,
@@ -52,21 +54,32 @@ class StationRepository(
             }
             if (fromPhoton != null && fromPhoton.size >= required) return@withContext fromPhoton.take(count)
 
+            // Nominatim only when Photon is down, not merely short: its usage policy asks for restraint.
+            val fromNominatim = if (fromPhoton != null) null else try {
+                nominatim.places(brand, Nominatim.around(latitude, longitude, NOMINATIM_RADIUS_METERS), latitude, longitude)
+            } catch (e: Exception) {
+                Log.w(TAG, "Nominatim failed for ${brand.name}", e)
+                null
+            }
+            val found = merge(fromPhoton.orEmpty(), fromNominatim.orEmpty())
+            if (found.size >= required) return@withContext found.take(count)
+
             try {
-                merge(fromPhoton.orEmpty(), nearestFromOverpass(brand, latitude, longitude, required)).take(count)
+                merge(found, nearestFromOverpass(brand, latitude, longitude, required)).take(count)
             } catch (e: IOException) {
-                // Overpass is down too; fall back to what Photon found, if anything.
-                if (fromPhoton.isNullOrEmpty()) throw e
-                Log.w(TAG, "Overpass failed; using ${fromPhoton.size} Photon result(s)", e)
-                fromPhoton.take(count)
+                // Overpass is down too; fall back to what the geocoders found, if anything.
+                if (found.isEmpty()) throw e
+                Log.w(TAG, "Overpass failed; using ${found.size} geocoder result(s)", e)
+                found.take(count)
             }
         }
 
     /**
      * Places of [brand] within [widthMeters] of the route [line], sorted by distance
      * from the route (stored in [Station.distanceMeters]). The route is searched in pieces,
-     * one Photon request each, in parallel. There is no Overpass fallback here: its public
-     * servers are too slow for several requests at once.
+     * one Photon request each, in parallel. A piece whose Photon request fails is searched
+     * with [Nominatim] instead (slower: one request a second). There is no Overpass
+     * fallback here: its public servers are too slow for several requests at once.
      */
     suspend fun alongRoute(
         brand: Brand,
@@ -79,11 +92,15 @@ class StationRepository(
                     val url = photonUrl(brand, segment.midLat, segment.midLon, PHOTON_SEGMENT_LIMIT) +
                         "&bbox=${segment.minLon},${segment.minLat},${segment.maxLon},${segment.maxLat}"
                     parsePhoton(Http.get(url), segment.midLat, segment.midLon, brand)
+                }.recoverCatching { photonError ->
+                    Log.w(TAG, "Photon failed for a route piece; trying Nominatim", photonError)
+                    val box = Nominatim.Box(segment.minLat, segment.minLon, segment.maxLat, segment.maxLon)
+                    nominatim.places(brand, box, segment.midLat, segment.midLon)
                 }
             }
         }.awaitAll()
         if (pieces.all { it.isFailure }) throw pieces.first().exceptionOrNull()!!
-        pieces.forEach { r -> r.exceptionOrNull()?.let { Log.w(TAG, "Photon failed for a route piece", it) } }
+        pieces.forEach { r -> r.exceptionOrNull()?.let { Log.w(TAG, "Both geocoders failed for a route piece", it) } }
 
         pieces.flatMap { it.getOrDefault(emptyList()) }
             .distinctBy { it.id }
@@ -123,6 +140,7 @@ class StationRepository(
         private const val TAG = "NearbyStations"
         private const val PHOTON_LIMIT = 30
         private const val PHOTON_SEGMENT_LIMIT = 20
+        private const val NOMINATIM_RADIUS_METERS = 15_000.0
 
         internal fun buildQuery(brand: Brand, lat: Double, lon: Double, radius: Int): String {
             val around = "around:$radius,$lat,$lon"

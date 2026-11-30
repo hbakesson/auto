@@ -23,7 +23,10 @@ Distances and times are always counted from the car. Tap a place to navigate to 
 - The car's own templates host draws everything in the car's style. The home screen is a `SearchTemplate` with three large stylised icons: a fuel pump, a burger, and the two side by side. Results appear in a `PlaceListMapTemplate` with numbered markers, and the extra McDonald's is marked **M**.
 - The icons and the launcher icon are vector drawables, Android's equivalent of SVG. The launcher icon is a white pin with a light-blue pump on dark slate.
 - The UI text is in English and Swedish and follows the car's language. The app name, "Soppa", is the same in both.
-- Place data comes from OpenStreetMap, with no API key, through the [Photon](https://photon.komoot.io) geocoder. Destination search uses Photon too. Near the car, if Photon fails or finds too few places, the app falls back to the public [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API), searching a 10 km radius, then 30 km, then 80 km.
+- Place data comes from OpenStreetMap, with no API key, through the [Photon](https://photon.komoot.io) geocoder. Destination search uses Photon too.
+- If Photon is unreachable, the app falls back to [Nominatim](https://nominatim.org), OpenStreetMap's own geocoder. It is used for places near the car, for each piece of a route, and for destination search.
+- Nominatim's [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows at most one request per second and no search-as-you-type. The app enforces the rate. For destination search it only uses Nominatim when the driver asks: if Photon fails while typing, a **Search for "…"** row appears, and tapping it runs the search through Nominatim.
+- Near the car, if the geocoders still find too few places, the app tries the public [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) as a last resort, searching a 10 km radius, then 30 km, then 80 km.
 - Routes, driving distances and times, and detours come from the public [OSRM](https://project-osrm.org) demo server. If OSRM can't give times, the app shows straight-line distance only.
 - The app sends at most two requests at a time to each of these services, because they block clients that send bursts of requests.
 - Tapping a place sends a `geo:` intent with `CarContext.ACTION_NAVIGATE` to the car's navigation app (Google Maps on Volvo).
@@ -87,7 +90,8 @@ The app can't choose the keyboard layout, because the car's own keyboard is used
 | Symptom | Likely cause |
 |---|---|
 | "Couldn't load places" | Both Photon and every Overpass server failed, or the emulator has no internet. Wait a moment and tap **Retry**. |
-| "Search failed", or nothing loads along a route | Photon is unreachable. Photon has refused connections after bursts of requests during testing. Check with `curl https://photon.komoot.io/api/?q=test` and wait until it answers. |
+| A **Search for "…"** row instead of results | Photon is unreachable. Tap the row to search through Nominatim instead. Photon has refused connections after bursts of requests during testing. Check with `curl https://photon.komoot.io/api/?q=test`. |
+| Slow results along a route | Photon is unreachable, so each route piece is searched through Nominatim, at one request per second. |
 | "Couldn't find a route to the destination" | OSRM is unavailable or found no road route. Tap **Retry**, or clear the destination. |
 | "Waiting for the car's location…" | No location has been set, or on a new emulator, location is off for the driver profile or the app lacks permission. Turn on location in the emulator's settings, tap **Grant access**, set a location (step 4), then tap **Retry**. |
 | Nothing happens when you tap a station | No navigation app is installed. This is common on images without Google Play. |
@@ -106,7 +110,7 @@ Production Volvo cars don't allow ADB sideloading. The usual way to install a th
 ## Known limitations
 
 - Photon, Overpass and OSRM are free public services with no uptime guarantee. The OSRM demo server is meant for light use only, and Photon may block clients that send too many requests.
-- Destination search and the along-the-route search depend on Photon alone. There is no fallback for them, because Overpass is too slow for the several requests a route needs.
+- When Photon is down, the Nominatim fallback is slower: one request per second. Along a route, the combo button needs up to 18 requests. Overpass isn't used along routes, because it is too slow for that many requests.
 - For dependable use in the car, switch to a paid places and routing API, for example Google Places and Routes, or host your own instances.
 - Photon ranks results by a mix of relevance and proximity. In areas where a chain's places are sparse, it can miss a nearby one. Near the car, the Overpass fallback covers that only when Overpass is up.
 - **Fuel + Burger** pairs only the 25 Circle K and 50 places per burger chain nearest the car, or those within the max detour of the route. In rural areas a matching station further away can be missed.

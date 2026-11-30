@@ -15,7 +15,12 @@ internal object Http {
      * Overpass) block clients that burst; a route search alone can queue 20+ requests.
      */
     private const val MAX_PER_HOST = 2
+
+    /** Hosts whose usage policy also requires a minimum gap between requests. */
+    private val minIntervalMs = mapOf("nominatim.openstreetmap.org" to 1_100L)
+
     private val hostLimits = ConcurrentHashMap<String, Semaphore>()
+    private val lastStart = ConcurrentHashMap<String, Long>()
 
     fun get(url: String): String = request(url) { it.requestMethod = "GET" }
 
@@ -28,9 +33,17 @@ internal object Http {
 
     private fun request(url: String, configure: (HttpURLConnection) -> Unit): String {
         val parsed = URL(url)
-        val limit = hostLimits.getOrPut(parsed.host) { Semaphore(MAX_PER_HOST, true) }
+        val host = parsed.host
+        val interval = minIntervalMs[host]
+        // Rate-limited hosts get one request at a time, spaced by the interval.
+        val limit = hostLimits.getOrPut(host) { Semaphore(if (interval != null) 1 else MAX_PER_HOST, true) }
         limit.acquire()
         try {
+            if (interval != null) {
+                val wait = (lastStart[host] ?: 0L) + interval - System.currentTimeMillis()
+                if (wait > 0) Thread.sleep(wait)
+                lastStart[host] = System.currentTimeMillis()
+            }
             val conn = parsed.openConnection() as HttpURLConnection
             try {
                 conn.connectTimeout = 8_000

@@ -1,22 +1,38 @@
 package com.example.nearestcirclek
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URLEncoder
 
 /** Free-text place search (addresses, towns, landmarks) through the Photon geocoder. */
-class DestinationSearch(private val endpoint: String = "https://photon.komoot.io/api/") {
+class DestinationSearch(
+    private val endpoint: String = "https://photon.komoot.io/api/",
+    private val nominatim: Nominatim = Nominatim(),
+) {
 
-    /** Results are biased towards the given point, typically the car's position. */
-    suspend fun search(query: String, biasLat: Double?, biasLon: Double?): List<Destination> =
+    /**
+     * Results are biased towards the given point, typically the car's position.
+     *
+     * @param allowFallback whether to ask [Nominatim] if Photon is unreachable. Pass true only
+     *   for an explicit submit: Nominatim's usage policy forbids search-as-you-type.
+     */
+    suspend fun search(query: String, biasLat: Double?, biasLon: Double?, allowFallback: Boolean): List<Destination> =
         withContext(Dispatchers.IO) {
             val bias = if (biasLat != null && biasLon != null) "&lat=$biasLat&lon=$biasLon" else ""
             val url = "$endpoint?q=${URLEncoder.encode(query, "UTF-8")}&limit=$LIMIT$bias"
-            parse(Http.get(url))
+            try {
+                parse(Http.get(url))
+            } catch (e: Exception) {
+                if (!allowFallback) throw e
+                Log.w(TAG, "Photon failed for destination search; trying Nominatim", e)
+                nominatim.destinations(query, biasLat, biasLon)
+            }
         }
 
     companion object {
+        private const val TAG = "NearbyStations"
         private const val LIMIT = 6
 
         internal fun parse(json: String): List<Destination> {

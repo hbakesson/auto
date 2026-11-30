@@ -39,7 +39,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
     private var query = ""
     private var searchResults: List<Destination> = emptyList()
     private var searching = false
-    private var searchFailed = false
+    private var searchError: Int? = null // message to show instead of results
     private var searchJob: Job? = null
 
     // Biases destination search towards where the car is.
@@ -127,8 +127,22 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
 
     private fun searchItems(): ItemList {
         val items = ItemList.Builder().setNoItemsMessage(
-            carContext.getString(if (searchFailed) R.string.search_failed else R.string.no_destinations),
+            carContext.getString(searchError ?: R.string.no_destinations),
         )
+        if (searchError == R.string.search_failed_press_search) {
+            // Photon failed while typing. Offer the fallback as a tap rather than relying on the
+            // search key: some hosts clear the field when the template refreshes, so a submit
+            // would arrive empty. A tap is also an explicit request, as Nominatim requires.
+            val typed = query.trim()
+            items.addItem(
+                Row.Builder()
+                    .setTitle(carContext.getString(R.string.search_fallback_title, typed))
+                    .addText(carContext.getString(R.string.search_failed_press_search))
+                    .setImage(icon(R.drawable.ic_destination))
+                    .setOnClickListener { search(typed, debounce = false) }
+                    .build(),
+            )
+        }
         for (result in searchResults) {
             items.addItem(
                 Row.Builder()
@@ -153,6 +167,9 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     private fun search(text: String, debounce: Boolean) {
+        // The host reports a text change with the same text right after a submit. Restarting
+        // then would cancel the submitted search (the only one allowed to use the fallback).
+        if (debounce && text == query) return
         searchJob?.cancel()
         query = text
         if (text.isBlank()) {
@@ -166,14 +183,16 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
             searching = true
             invalidate()
             try {
-                searchResults = destinationSearch.search(text.trim(), carLat, carLon)
-                searchFailed = false
+                // Only an explicit submit may fall back to Nominatim (no search-as-you-type there).
+                searchResults = destinationSearch.search(text.trim(), carLat, carLon, allowFallback = !debounce)
+                searchError = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Destination search failed", e)
                 searchResults = emptyList()
-                searchFailed = true
+                // While typing, the fallback wasn't tried; a submit (search key or voice) will.
+                searchError = if (debounce) R.string.search_failed_press_search else R.string.search_failed
             }
             searching = false
             invalidate()
