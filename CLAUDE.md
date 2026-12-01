@@ -27,7 +27,9 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 - **`HomeScreen`** is a `SearchTemplate`. With an empty query it lists, in order:
   - The "Max avvikelse från rutt" row (`detourRow`). It has down and up arrows as row actions (`Row.addAction`, Car API 6+) that step `Settings.maxDetourKm` by 1 km. On older hosts, tapping the row steps up and wraps.
   - A row for the chosen destination, if one is set.
-  - Three large-icon rows: fuel, burger and combo.
+  - Three large-icon rows: fuel, burger and combo. Each has a title plus one line, which switches to the `*_text_route` ("on the way") string when a destination is set.
+
+  When no destination is set, the detour row reads "3 km · used with a destination". Pressing an arrow at the 1 or 10 km limit shows a `CarToast`. When nothing is found along a route, the empty message names the detour used and suggests raising it. Keep the UI text short and glanceable: the driver reads it while driving.
 
   Destination search runs **only on submit** (Return, the keyboard's ✓, or voice input). `onSearchTextChanged` just records the text, and only refreshes the template when the field is cleared, which returns to the home list. Don't search or `invalidate()` while the driver types: a newer templates host clears the field whenever the template refreshes. A submitted search lists its matches (`submitted != null`), and picking one sets the destination. The host also ignores `setInitialSearchText` changes while the field is showing. It also asks for location permission through `CarContext.requestPermissions`.
 - **`ResultsScreen`** takes a `Category` (`Brand`s with counts, defined in `Brand.kt`) and draws a `PlaceListMapTemplate`. That template is allowed by the `androidx.car.app.MAP_TEMPLATES` permission and the `POI` category. Without a destination (`nearCar`), it finds places near the car. `RouteRepository.fromOrigin` adds driving distance and time with one OSRM `table` request (`router.project-osrm.org`). A few extra candidates are fetched, and the fastest to drive to are kept. With a destination (`alongRoute`), it works in four steps:

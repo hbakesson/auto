@@ -84,12 +84,13 @@ class ResultsScreen(
         UiState.Loading -> mapTemplate().setLoading(true).build()
 
         is UiState.Loaded -> {
+            // Along a route, point at the setting that would find more.
             val noItems = when {
-                destination != null -> R.string.no_along_route
-                category.pairedWith.isEmpty() -> R.string.no_stations
-                else -> R.string.no_combos
+                s.detourKm != null -> carContext.getString(R.string.no_along_route, s.detourKm)
+                category.pairedWith.isEmpty() -> carContext.getString(R.string.no_stations)
+                else -> carContext.getString(R.string.no_combos)
             }
-            val items = ItemList.Builder().setNoItemsMessage(carContext.getString(noItems))
+            val items = ItemList.Builder().setNoItemsMessage(noItems)
             var number = 0
             for (station in s.stations) {
                 // Number the main chain 1, 2, 3; mark the extra McDonald's with "M".

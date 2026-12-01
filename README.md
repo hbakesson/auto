@@ -6,12 +6,12 @@ An Android Automotive OS (AAOS) app for cars with Google built-in, such as the V
 - **Burger:** the three nearest Max restaurants, followed by the nearest McDonald's.
 - **Fuel + Burger:** the four nearest Circle K stations that have a Max or McDonald's within 500 m, so you can refuel the car and yourself in one stop. Each row is titled with the burger chain next door; tapping it navigates to the Circle K.
 
-Result rows show only the name, distance and driving time, so all four results fit in the portrait map panel without scrolling. The address is shown only when there are three results.
+Each home button has a single line under its title, which changes to say "on the way" once a destination is picked. Result rows show only the name, distance and driving time, so all four results fit in the portrait map panel without scrolling. The address is shown only when there are three results.
 
 The search field at the top takes a destination, by typing or with the car's voice input. Type the whole destination and press Return (the keyboard's ✓) to search; nothing is looked up while you type. Once you pick a match, all three buttons look for places **on the way** there instead of near the car:
 
 - The app gets the driving route from OSRM and searches Photon in up to six pieces along it. A place counts only if it is within the **max detour** of the road, measured in a straight line.
-- The default max detour is 3 km. Change it on the home screen with the **Max deviation from route** row (*Max avvikelse från rutt*), right under the search field. Its down and up arrows change the value in 1 km steps, from 1 to 10 km, and the value is saved. The setting only matters when a destination is set. The results then show the value used first in their title, for example **≤ 3 km · Circle K**.
+- The default max detour is 3 km. Change it on the home screen with the **Max detour from route** row (*Max avvikelse från rutt*), right under the search field. Its down and up arrows change the value in 1 km steps, from 1 to 10 km, and the value is saved. The setting only matters when a destination is set, and the row says so when none is. If nothing is found, the message suggests raising it. The results then show the value used first in their title, for example **≤ 3 km · Circle K**.
 - One OSRM table request then gives, for each place, the drive from the car and the **detour**: car → place → destination, minus car → destination.
 - The places with the smallest detour are kept and listed in the order you reach them. A row shows the detour in its title, for example "Max +2 min", and nothing when the detour is under a minute. When the full name plus detour is too wide, McDonald's is shortened to "McD".
 
@@ -73,7 +73,7 @@ The size and resolution are approximate. If Volvo's specification gives differen
 ### 3. Run the app
 1. Open this folder in Android Studio and wait for Gradle sync to finish.
 2. Select the emulator in the device list and click **Run ▶** with the `app` configuration. Alternatively, run `./gradlew installDebug` and open **Energi** from the emulator's app launcher.
-3. Tap **Grant access** and allow location access.
+3. Tap **Allow location** (*Tillåt plats*) and allow location access.
 
 ### 4. Set a location
 The emulator has no real GPS.
@@ -89,12 +89,12 @@ The app can't choose the keyboard layout, because the car's own keyboard is used
 ### Troubleshooting
 | Symptom | Likely cause |
 |---|---|
-| "Couldn't load places" | Both Photon and every Overpass server failed, or the emulator has no internet. Wait a moment and tap **Retry**. |
+| "Couldn't load places" | Both Photon and every Overpass server failed, or the emulator has no internet. Wait a moment and tap **Try again**. |
 | Nothing happens while typing a destination | That's intended. Press Return (✓) to search. |
 | "Search failed" | Both Photon and Nominatim are unreachable, or there's no internet. Photon has refused connections after bursts of requests during testing. Check with `curl https://photon.komoot.io/api/?q=test`. |
 | Slow results along a route | Photon is unreachable, so each route piece is searched through Nominatim, at one request per second. |
-| "Couldn't find a route to the destination" | OSRM is unavailable or found no road route. Tap **Retry**, or clear the destination. |
-| "Waiting for the car's location…" | No location has been set, or on a new emulator, location is off for the driver profile or the app lacks permission. Turn on location in the emulator's settings, tap **Grant access**, set a location (step 4), then tap **Retry**. |
+| "Couldn't find a route to the destination" | OSRM is unavailable or found no road route. Tap **Try again**, or clear the destination. |
+| "Waiting for the car's location…" | No location has been set, or on a new emulator, location is off for the driver profile or the app lacks permission. Turn on location in the emulator's settings, tap **Allow location**, set a location (step 4), then tap **Try again**. |
 | Nothing happens when you tap a station | No navigation app is installed. This is common on images without Google Play. |
 
 To see the app's logs, filter Logcat on `tag:NearbyStations`.

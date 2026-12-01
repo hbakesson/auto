@@ -1,33 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Energi</string>
-    <string name="search_hint">Search destination</string>
+    <string name="search_hint">Where to?</string>
     <string name="fuel_title">Fuel</string>
     <string name="fuel_text">3 nearest Circle K</string>
+    <string name="fuel_text_route">3 Circle K on the way</string>
     <string name="burger_title">Burgers</string>
     <string name="burger_text">3 nearest Max + nearest McDonald\'s</string>
+    <string name="burger_text_route">Max + McDonald\'s on the way</string>
     <string name="combo_title">Fuel + Burgers</string>
-    <string name="combo_text">Circle K with Max or McDonald\'s next door</string>
-    <string name="near_car">Near you</string>
-    <string name="toward_destination">On the way to %1$s</string>
-    <string name="destination_clear">Tap to search near you instead</string>
-    <string name="detour_row_title">Max deviation from route</string>
+    <string name="combo_text">Circle K with burgers next door</string>
+    <string name="combo_text_route">Circle K + burgers on the way</string>
+    <string name="destination_clear">Tap to clear and search near you</string>
+    <string name="detour_row_title">Max detour from route</string>
     <string name="detour_row_value">%1$d km</string>
+    <string name="detour_row_value_idle">%1$d km · used with a destination</string>
+    <string name="detour_limit">Choose %1$d–%2$d km</string>
     <string name="results_title_detour">≤ %1$d km · %2$s</string>
     <string name="results_fuel">Circle K</string>
     <string name="results_burger">Max &amp; McDonald\'s</string>
     <string name="results_combo">Fuel + Burgers</string>
-    <string name="no_combos">No Circle K with a burger place next door found nearby.</string>
-    <string name="no_along_route">Nothing found along the way.</string>
+    <string name="no_combos">No Circle K with a burger place next door nearby.</string>
+    <string name="no_along_route">Nothing within %1$d km of the route. Raise Max detour on the home screen.</string>
     <string name="detour_title">%1$s +%2$d min</string>
     <string name="route_failed">Couldn\'t find a route to the destination. Try again.</string>
     <string name="no_destinations">No places found. Try another search.</string>
     <string name="search_failed">Search failed. Check the connection.</string>
     <string name="refresh">Refresh</string>
-    <string name="grant_permission">Grant access</string>
-    <string name="permission_needed">Location access is needed to find places near you.</string>
+    <string name="grant_permission">Allow location</string>
+    <string name="permission_needed">Energi needs your location to find places near you.</string>
     <string name="no_location">Waiting for the car\'s location…</string>
     <string name="no_stations">Nothing found nearby.</string>
     <string name="load_failed">Couldn\'t load places. Check the connection and try again.</string>
-    <string name="retry">Retry</string>
+    <string name="retry">Try again</string>
 </resources>

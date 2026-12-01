@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.car.app.CarContext
+import androidx.car.app.CarToast
 import androidx.car.app.versioning.CarAppApiLevels
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
@@ -82,8 +83,6 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
     }
 
     private fun homeItems(): ItemList {
-        val near = destination?.let { carContext.getString(R.string.toward_destination, it.name) }
-            ?: carContext.getString(R.string.near_car)
         return ItemList.Builder().apply {
             addItem(detourRow())
             destination?.let { dest ->
@@ -99,9 +98,9 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
                         .build(),
                 )
             }
-            addItem(categoryRow(R.drawable.ic_fuel_pump, R.string.fuel_title, R.string.fuel_text, near, Category.FUEL))
-            addItem(categoryRow(R.drawable.ic_burger, R.string.burger_title, R.string.burger_text, near, Category.BURGER))
-            addItem(categoryRow(R.drawable.ic_fuel_burger, R.string.combo_title, R.string.combo_text, near, Category.COMBO))
+            addItem(categoryRow(R.drawable.ic_fuel_pump, R.string.fuel_title, R.string.fuel_text, R.string.fuel_text_route, Category.FUEL))
+            addItem(categoryRow(R.drawable.ic_burger, R.string.burger_title, R.string.burger_text, R.string.burger_text_route, Category.BURGER))
+            addItem(categoryRow(R.drawable.ic_fuel_burger, R.string.combo_title, R.string.combo_text, R.string.combo_text_route, Category.COMBO))
         }.build()
     }
 
@@ -111,9 +110,11 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
      */
     private fun detourRow(): Row {
         val km = settings.maxDetourKm
+        // Say when the setting has no effect, so the driver isn't left wondering.
+        val value = if (destination != null) R.string.detour_row_value else R.string.detour_row_value_idle
         val row = Row.Builder()
             .setTitle(carContext.getString(R.string.detour_row_title))
-            .addText(carContext.getString(R.string.detour_row_value, km))
+            .addText(carContext.getString(value, km))
             .setImage(icon(R.drawable.ic_detour))
         if (carContext.carAppApiLevel >= CarAppApiLevels.LEVEL_6) {
             row.addAction(stepAction(R.drawable.ic_arrow_down, -1))
@@ -133,10 +134,18 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         Action.Builder()
             .setIcon(icon(iconRes))
             .setOnClickListener {
-                // Clamped by Settings; nothing to redraw if already at the limit.
+                // Clamped by Settings; at the limit, say why nothing changed.
                 val before = settings.maxDetourKm
                 settings.maxDetourKm = before + step
-                if (settings.maxDetourKm != before) invalidate()
+                if (settings.maxDetourKm != before) {
+                    invalidate()
+                } else {
+                    CarToast.makeText(
+                        carContext,
+                        carContext.getString(R.string.detour_limit, Settings.MIN_MAX_DETOUR_KM, Settings.MAX_MAX_DETOUR_KM),
+                        CarToast.LENGTH_SHORT,
+                    ).show()
+                }
             }
             .build()
 
@@ -144,12 +153,12 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         @DrawableRes iconRes: Int,
         titleRes: Int,
         textRes: Int,
-        near: String,
+        routeTextRes: Int,
         category: Category,
     ): Row = Row.Builder()
         .setTitle(carContext.getString(titleRes))
-        .addText(carContext.getString(textRes))
-        .addText(near)
+        // One short line that also says where it searches: glanceable, and the rows stay low.
+        .addText(carContext.getString(if (destination != null) routeTextRes else textRes))
         .setImage(icon(iconRes), Row.IMAGE_TYPE_LARGE)
         .setOnClickListener { screenManager.push(ResultsScreen(carContext, category, destination)) }
         .build()
