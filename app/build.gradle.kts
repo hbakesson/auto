@@ -1,24 +1,49 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     // Kotlin support is built into AGP 9+, no separate kotlin-android plugin needed.
 }
 
+// Upload key for Google Play, kept outside the repo. Point elsewhere with
+// -PenergiSigningProperties=/path/to/file. Without the file, release builds are unsigned.
+val signingPropertiesFile = file(
+    providers.gradleProperty("energiSigningProperties").orNull
+        ?: "${System.getProperty("user.home")}/.android/keystores/energi-upload.properties",
+)
+val signingProperties = Properties().apply {
+    if (signingPropertiesFile.exists()) signingPropertiesFile.inputStream().use { load(it) }
+}
+
 android {
+    // The code's package; independent of applicationId and safe to leave as is.
     namespace = "com.example.nearestcirclek"
     compileSdk = 37
 
     defaultConfig {
-        // NOTE: "com.example.*" is rejected by Google Play. Change before uploading.
-        applicationId = "com.example.nearestcirclek"
+        // The Play package name. It can never change once the app is on Google Play.
+        applicationId = "io.github.hbakesson.energi"
         minSdk = 29 // Android Automotive OS 10+; the 2024 XC40 runs a newer AAOS release.
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 1 // bump for every upload to Play
+        versionName = "1.0.0"
+    }
+
+    signingConfigs {
+        if (signingProperties.isNotEmpty()) {
+            create("upload") {
+                storeFile = file(signingProperties.getProperty("storeFile"))
+                storePassword = signingProperties.getProperty("storePassword")
+                keyAlias = signingProperties.getProperty("keyAlias")
+                keyPassword = signingProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("upload")
         }
     }
 

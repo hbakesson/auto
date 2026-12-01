@@ -103,10 +103,25 @@ To see the app's logs, filter Logcat on `tag:NearbyStations`.
 
 Production Volvo cars don't allow ADB sideloading. The usual way to install a third-party app is through Google Play:
 
-1. In Play Console, create an app and enable the **Android Automotive OS** form factor.
-2. Change `applicationId` in `app/build.gradle.kts`. Play rejects `com.example.*`.
-3. Upload a signed release bundle (`./gradlew bundleRelease`) to the **internal testing** track and add your Google account as a tester.
+1. In Play Console, create an app named **Energi** with the package name **`io.github.hbakesson.energi`**. That is the `applicationId` in `app/build.gradle.kts`, and it can never change once the app is on Play. Then enable the **Android Automotive OS** form factor.
+2. Build the signed bundle with `./gradlew bundleRelease`. It is written to `app/build/outputs/bundle/release/app-release.aab`.
+   - It is signed with the **upload key** in `~/.android/keystores/energi-upload.jks`. The passwords are in `energi-upload.properties` next to it.
+   - Both files are outside the repo on purpose. Back them up somewhere safe, such as a password manager.
+   - With Play App Signing, Google holds the real app signing key. A lost upload key can be reset through Play support, but that takes days.
+   - To use a key file somewhere else, pass `-PenergiSigningProperties=/path/to/file`. Without the file, release builds are unsigned.
+3. Upload the bundle to the **Android Automotive OS internal testing** track, not the ordinary (phone) one:
+   - First add the form factor: **Test and release → Advanced settings → Form factors → Add form factor → Android Automotive OS**.
+   - Then open **Test and release → Testing → Internal testing**, switch the form-factor selector at the top right to **Android Automotive OS**, and click **Create new release**.
+   - Add your Google account, the one signed in in the car, under **Testers** for that track.
+   - Raise `versionCode` before every new upload.
 4. Google reviews AAOS apps against the [car app quality guidelines](https://developer.android.com/docs/quality-guidelines/car-app-quality). Once the review passes, the app appears in Play Store in the car for the testers you added.
+
+### Play Console messages
+| Message | What to do |
+|---|---|
+| *APKs and bundles can't require the feature android.hardware.type.automotive* (*APK-filer och arkiv får inte kräva följande funktioner…*) | The bundle was uploaded to the phone track. Discard that draft release and upload to the Android Automotive OS track (step 3). Keep the `uses-feature` in the manifest: it is what limits the app to cars. |
+| *No deobfuscation file is associated with this App Bundle* | Ignore it. Code shrinking (R8) is off (`isMinifyEnabled = false`), so there is no mapping file to upload. |
+| *Version code 1 has already been used* | Raise `versionCode` in `app/build.gradle.kts` and run `bundleRelease` again. |
 
 ## Known limitations
 

@@ -6,3 +6,8 @@ local.properties
 .DS_Store
 .kotlin/
 captures/
+
+# Signing keys and their passwords never go in the repo.
+*.jks
+*.keystore
+keystore.properties
