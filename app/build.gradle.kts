@@ -25,7 +25,7 @@ android {
         applicationId = "io.github.hbakesson.energi"
         minSdk = 29 // Android Automotive OS 10+; the 2024 XC40 runs a newer AAOS release.
         targetSdk = 37
-        versionCode = 1 // bump for every upload to Play
+        versionCode = 5 // bump for every upload to Play
         versionName = "1.0.0"
     }
 
