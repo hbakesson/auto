@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Soppa</string>
+    <string name="app_name">Energi</string>
     <string name="search_hint">Search destination</string>
     <string name="fuel_title">Fuel</string>
     <string name="fuel_text">3 nearest Circle K</string>

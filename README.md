@@ -1,6 +1,6 @@
-# Soppa
+# Energi
 
-An Android Automotive OS (AAOS) app for cars with Google built-in, such as the Volvo XC40 (2024). Its name is Swedish slang for fuel. The home screen has a search field and three buttons. Each button shows how far it is, and how long it takes to drive, to:
+An Android Automotive OS (AAOS) app for cars with Google built-in, such as the Volvo XC40 (2024). Its name, Energi, covers both kinds of refuelling it helps with: the car and the driver. The home screen has a search field and three buttons. Each button shows how far it is, and how long it takes to drive, to:
 
 - **Fuel pump:** the three nearest Circle K stations.
 - **Burger:** the three nearest Max restaurants, followed by the nearest McDonald's.
@@ -22,7 +22,7 @@ Distances and times are always counted from the car. Tap a place to navigate to 
 - The app is built with the [Car App Library](https://developer.android.com/training/cars/apps) (`androidx.car.app` 1.7.0). It uses the **POI** category.
 - The car's own templates host draws everything in the car's style. The home screen is a `SearchTemplate` with three large stylised icons: a fuel pump, a burger, and the two side by side. Results appear in a `PlaceListMapTemplate` with numbered markers, and the extra McDonald's is marked **M**.
 - The icons and the launcher icon are vector drawables, Android's equivalent of SVG. The launcher icon is a white pin with a light-blue pump on dark slate.
-- The UI text is in English and Swedish and follows the car's language. The app name, "Soppa", is the same in both.
+- The UI text is in English and Swedish and follows the car's language. The app name, "Energi", is the same in both.
 - Place data comes from OpenStreetMap, with no API key, through the [Photon](https://photon.komoot.io) geocoder. Destination search uses Photon too.
 - If Photon is unreachable, the app falls back to [Nominatim](https://nominatim.org), OpenStreetMap's own geocoder. It is used for places near the car, for each piece of a route, and for destination search.
 - Nominatim's [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows at most one request per second and no search-as-you-type. The app enforces the rate. Destination search only runs when you press Return (the keyboard's ✓) or use voice input, never while you type, so the fallback is allowed there.
@@ -72,7 +72,7 @@ The size and resolution are approximate. If Volvo's specification gives differen
 
 ### 3. Run the app
 1. Open this folder in Android Studio and wait for Gradle sync to finish.
-2. Select the emulator in the device list and click **Run ▶** with the `app` configuration. Alternatively, run `./gradlew installDebug` and open **Soppa** from the emulator's app launcher.
+2. Select the emulator in the device list and click **Run ▶** with the `app` configuration. Alternatively, run `./gradlew installDebug` and open **Energi** from the emulator's app launcher.
 3. Tap **Grant access** and allow location access.
 
 ### 4. Set a location
