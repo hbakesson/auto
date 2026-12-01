@@ -11,10 +11,9 @@
     <string name="near_car">Near you</string>
     <string name="toward_destination">On the way to %1$s</string>
     <string name="destination_clear">Tap to search near you instead</string>
-    <string name="detour_row_title">Max detour: %1$d km</string>
-    <string name="detour_row_text">How far off the road you\'ll go. Tap to change</string>
-    <string name="detour_screen_title">Max detour from the road</string>
-    <string name="detour_option">%1$d km</string>
+    <string name="detour_row_title">Max deviation from route</string>
+    <string name="detour_row_value">%1$d km</string>
+    <string name="results_title_detour">≤ %1$d km · %2$s</string>
     <string name="results_fuel">Circle K</string>
     <string name="results_burger">Max &amp; McDonald\'s</string>
     <string name="results_combo">Fuel + Burgers</string>

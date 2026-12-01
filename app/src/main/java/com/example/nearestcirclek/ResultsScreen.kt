@@ -45,7 +45,13 @@ class ResultsScreen(
 
     private sealed interface UiState {
         data object Loading : UiState
-        data class Loaded(val stations: List<Station>, val carLat: Double, val carLon: Double) : UiState
+        /** [detourKm] is the max deviation used, or null when searching near the car. */
+        data class Loaded(
+            val stations: List<Station>,
+            val carLat: Double,
+            val carLon: Double,
+            val detourKm: Int?,
+        ) : UiState
         data class Error(val messageRes: Int) : UiState
     }
 
@@ -65,7 +71,7 @@ class ResultsScreen(
     @Suppress("DEPRECATION")
     override fun onGetTemplate(): Template = when (val s = state) {
         is UiState.Error -> MessageTemplate.Builder(carContext.getString(s.messageRes))
-            .setTitle(title())
+            .setTitle(title(destination?.let { settings.maxDetourKm }))
             .setHeaderAction(Action.BACK)
             .addAction(
                 Action.Builder()
@@ -91,7 +97,7 @@ class ResultsScreen(
                 else (++number).toString()
                 items.addItem(stationRow(station, label, s.carLat, s.carLon, showAddress = s.stations.size <= 3))
             }
-            mapTemplate()
+            mapTemplate(s.detourKm)
                 .setItemList(items.build())
                 .setActionStrip(
                     ActionStrip.Builder()
@@ -107,7 +113,13 @@ class ResultsScreen(
         }
     }
 
-    private fun title(): String {
+    /**
+     * "Circle K", or along a route "≤ 3 km · Circle K" with the max deviation the results were
+     * searched with. The value goes first because the host cuts the title off after about 17
+     * characters. (The action strip isn't used for it: newer hosts hide the strip until the
+     * map is touched.) The destination itself shows on the home screen and as the map anchor.
+     */
+    private fun title(detourKm: Int?): String {
         val base = carContext.getString(
             when (category) {
                 Category.FUEL -> R.string.results_fuel
@@ -115,11 +127,11 @@ class ResultsScreen(
                 Category.COMBO -> R.string.results_combo
             },
         )
-        return destination?.let { "$base · ${carContext.getString(R.string.toward_destination, it.name)}" } ?: base
+        return detourKm?.let { carContext.getString(R.string.results_title_detour, it, base) } ?: base
     }
 
-    private fun mapTemplate() = PlaceListMapTemplate.Builder()
-        .setTitle(title())
+    private fun mapTemplate(detourKm: Int? = destination?.let { settings.maxDetourKm }) = PlaceListMapTemplate.Builder()
+        .setTitle(title(detourKm))
         .setHeaderAction(Action.BACK)
         .setCurrentLocationEnabled(true)
         .apply {
@@ -207,7 +219,9 @@ class ResultsScreen(
                 if (car == null) {
                     UiState.Error(R.string.no_location)
                 } else {
-                    UiState.Loaded(findStations(car.latitude, car.longitude), car.latitude, car.longitude)
+                    // Read once, so the search and the label shown with the results agree.
+                    val detourKm = destination?.let { settings.maxDetourKm }
+                    UiState.Loaded(findStations(car.latitude, car.longitude, detourKm), car.latitude, car.longitude, detourKm)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -222,9 +236,10 @@ class ResultsScreen(
         }
     }
 
-    private suspend fun findStations(carLat: Double, carLon: Double): List<Station> {
+    private suspend fun findStations(carLat: Double, carLon: Double, detourKm: Int?): List<Station> {
         val dest = destination ?: return nearCar(carLat, carLon)
-        return alongRoute(LatLon(carLat, carLon), LatLon(dest.latitude, dest.longitude))
+        val widthMeters = (detourKm ?: Settings.DEFAULT_MAX_DETOUR_KM) * 1_000.0
+        return alongRoute(LatLon(carLat, carLon), LatLon(dest.latitude, dest.longitude), widthMeters)
     }
 
     /**
@@ -233,7 +248,7 @@ class ResultsScreen(
      * by the detour a stop adds, so the list has no needless detours. The chosen places are
      * then listed in the order you reach them.
      */
-    private suspend fun alongRoute(car: LatLon, dest: LatLon): List<Station> = coroutineScope {
+    private suspend fun alongRoute(car: LatLon, dest: LatLon, widthMeters: Double): List<Station> = coroutineScope {
         val path = try {
             routeRepository.path(car, dest)
         } catch (e: CancellationException) {
@@ -241,7 +256,6 @@ class ResultsScreen(
         } catch (e: Exception) {
             throw RouteUnavailableException(e)
         }
-        val widthMeters = settings.maxDetourKm * 1_000.0
         val fetch: suspend (Brand) -> List<Station> = { brand ->
             stationRepository.alongRoute(brand, path.points, widthMeters)
         }

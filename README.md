@@ -11,7 +11,7 @@ Result rows show only the name, distance and driving time, so all four results f
 The search field at the top takes a destination, by typing or with the car's voice input. Once you pick one, all three buttons look for places **on the way** there instead of near the car:
 
 - The app gets the driving route from OSRM and searches Photon in up to six pieces along it. A place counts only if it is within the **max detour** of the road, measured in a straight line.
-- The default max detour is 3 km. Change it with the **Max detour** row, which appears on the home screen when a destination is set. You can pick 1, 2, 3, 5 or 10 km, and the choice is saved.
+- The default max detour is 3 km. Change it on the home screen with the **Max deviation from route** row (*Max avvikelse från rutt*), right under the search field. Its down and up arrows change the value in 1 km steps, from 1 to 10 km, and the value is saved. The setting only matters when a destination is set. The results then show the value used first in their title, for example **≤ 3 km · Circle K**.
 - One OSRM table request then gives, for each place, the drive from the car and the **detour**: car → place → destination, minus car → destination.
 - The places with the smallest detour are kept and listed in the order you reach them. A row shows the detour in its title, for example "Max +2 min", and nothing when the detour is under a minute. When the full name plus detour is too wide, McDonald's is shortened to "McD".
 

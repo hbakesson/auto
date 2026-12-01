@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.car.app.CarContext
+import androidx.car.app.versioning.CarAppApiLevels
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.CarColor
@@ -23,11 +24,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The start screen: the car's own search field (with the host's voice input) on top, and
- * two large buttons below it: a fuel pump for Circle K and a burger for Max/McDonald's.
+ * The start screen: the car's own search field (with the host's voice input) on top, then a
+ * "max deviation from route" row with up/down arrows, then three large buttons: a fuel pump
+ * for Circle K, a burger for Max/McDonald's, and both together.
  *
- * Typing replaces the buttons with matching destinations. Picking one makes the buttons
- * search near that destination instead of near the car.
+ * Typing replaces the list with matching destinations. Picking one makes the buttons search
+ * along the route to that destination instead of near the car.
  */
 class HomeScreen(carContext: CarContext) : Screen(carContext) {
 
@@ -83,6 +85,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         val near = destination?.let { carContext.getString(R.string.toward_destination, it.name) }
             ?: carContext.getString(R.string.near_car)
         return ItemList.Builder().apply {
+            addItem(detourRow())
             destination?.let { dest ->
                 addItem(
                     Row.Builder()
@@ -95,21 +98,47 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
                         }
                         .build(),
                 )
-                // Only matters on the way to a destination, so only shown then.
-                addItem(
-                    Row.Builder()
-                        .setTitle(carContext.getString(R.string.detour_row_title, settings.maxDetourKm))
-                        .addText(carContext.getString(R.string.detour_row_text))
-                        .setImage(icon(R.drawable.ic_detour))
-                        .setOnClickListener { screenManager.push(DetourScreen(carContext)) }
-                        .build(),
-                )
             }
             addItem(categoryRow(R.drawable.ic_fuel_pump, R.string.fuel_title, R.string.fuel_text, near, Category.FUEL))
             addItem(categoryRow(R.drawable.ic_burger, R.string.burger_title, R.string.burger_text, near, Category.BURGER))
             addItem(categoryRow(R.drawable.ic_fuel_burger, R.string.combo_title, R.string.combo_text, near, Category.COMBO))
         }.build()
     }
+
+    /**
+     * "Max deviation from route: 3 km" with up/down arrow buttons (1 km steps). Row actions
+     * need Car API 6; on older hosts tapping the row steps up instead, wrapping at the top.
+     */
+    private fun detourRow(): Row {
+        val km = settings.maxDetourKm
+        val row = Row.Builder()
+            .setTitle(carContext.getString(R.string.detour_row_title))
+            .addText(carContext.getString(R.string.detour_row_value, km))
+            .setImage(icon(R.drawable.ic_detour))
+        if (carContext.carAppApiLevel >= CarAppApiLevels.LEVEL_6) {
+            row.addAction(stepAction(R.drawable.ic_arrow_down, -1))
+            row.addAction(stepAction(R.drawable.ic_arrow_up, +1))
+        } else {
+            row.setOnClickListener {
+                settings.maxDetourKm =
+                    if (km >= Settings.MAX_MAX_DETOUR_KM) Settings.MIN_MAX_DETOUR_KM else km + 1
+                invalidate()
+            }
+        }
+        return row.build()
+    }
+
+    // Icon only: row actions are compact buttons at the end of the row.
+    private fun stepAction(@DrawableRes iconRes: Int, step: Int): Action =
+        Action.Builder()
+            .setIcon(icon(iconRes))
+            .setOnClickListener {
+                // Clamped by Settings; nothing to redraw if already at the limit.
+                val before = settings.maxDetourKm
+                settings.maxDetourKm = before + step
+                if (settings.maxDetourKm != before) invalidate()
+            }
+            .build()
 
     private fun categoryRow(
         @DrawableRes iconRes: Int,

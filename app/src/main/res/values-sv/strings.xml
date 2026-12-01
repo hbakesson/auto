@@ -11,10 +11,9 @@
     <string name="near_car">Nära dig</string>
     <string name="toward_destination">På väg mot %1$s</string>
     <string name="destination_clear">Tryck för att söka nära dig i stället</string>
-    <string name="detour_row_title">Max avstickare: %1$d km</string>
-    <string name="detour_row_text">Hur långt från vägen du kan tänka dig. Tryck för att ändra</string>
-    <string name="detour_screen_title">Max avstickare från vägen</string>
-    <string name="detour_option">%1$d km</string>
+    <string name="detour_row_title">Max avvikelse från rutt</string>
+    <string name="detour_row_value">%1$d km</string>
+    <string name="results_title_detour">≤ %1$d km · %2$s</string>
     <string name="results_fuel">Circle K</string>
     <string name="results_burger">Max &amp; McDonald\'s</string>
     <string name="results_combo">Bensin + Hamburgare</string>
