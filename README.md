@@ -8,7 +8,7 @@ An Android Automotive OS (AAOS) app for cars with Google built-in, such as the V
 
 Result rows show only the name, distance and driving time, so all four results fit in the portrait map panel without scrolling. The address is shown only when there are three results.
 
-The search field at the top takes a destination, by typing or with the car's voice input. Once you pick one, all three buttons look for places **on the way** there instead of near the car:
+The search field at the top takes a destination, by typing or with the car's voice input. Type the whole destination and press Return (the keyboard's ✓) to search; nothing is looked up while you type. Once you pick a match, all three buttons look for places **on the way** there instead of near the car:
 
 - The app gets the driving route from OSRM and searches Photon in up to six pieces along it. A place counts only if it is within the **max detour** of the road, measured in a straight line.
 - The default max detour is 3 km. Change it on the home screen with the **Max deviation from route** row (*Max avvikelse från rutt*), right under the search field. Its down and up arrows change the value in 1 km steps, from 1 to 10 km, and the value is saved. The setting only matters when a destination is set. The results then show the value used first in their title, for example **≤ 3 km · Circle K**.
@@ -25,7 +25,7 @@ Distances and times are always counted from the car. Tap a place to navigate to 
 - The UI text is in English and Swedish and follows the car's language. The app name, "Soppa", is the same in both.
 - Place data comes from OpenStreetMap, with no API key, through the [Photon](https://photon.komoot.io) geocoder. Destination search uses Photon too.
 - If Photon is unreachable, the app falls back to [Nominatim](https://nominatim.org), OpenStreetMap's own geocoder. It is used for places near the car, for each piece of a route, and for destination search.
-- Nominatim's [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows at most one request per second and no search-as-you-type. The app enforces the rate. For destination search it only uses Nominatim when the driver asks: if Photon fails while typing, a **Search for "…"** row appears, and tapping it runs the search through Nominatim.
+- Nominatim's [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows at most one request per second and no search-as-you-type. The app enforces the rate. Destination search only runs when you press Return (the keyboard's ✓) or use voice input, never while you type, so the fallback is allowed there.
 - Near the car, if the geocoders still find too few places, the app tries the public [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) as a last resort, searching a 10 km radius, then 30 km, then 80 km.
 - Routes, driving distances and times, and detours come from the public [OSRM](https://project-osrm.org) demo server. If OSRM can't give times, the app shows straight-line distance only.
 - The app sends at most two requests at a time to each of these services, because they block clients that send bursts of requests.
@@ -90,7 +90,8 @@ The app can't choose the keyboard layout, because the car's own keyboard is used
 | Symptom | Likely cause |
 |---|---|
 | "Couldn't load places" | Both Photon and every Overpass server failed, or the emulator has no internet. Wait a moment and tap **Retry**. |
-| A **Search for "…"** row instead of results | Photon is unreachable. Tap the row to search through Nominatim instead. Photon has refused connections after bursts of requests during testing. Check with `curl https://photon.komoot.io/api/?q=test`. |
+| Nothing happens while typing a destination | That's intended. Press Return (✓) to search. |
+| "Search failed" | Both Photon and Nominatim are unreachable, or there's no internet. Photon has refused connections after bursts of requests during testing. Check with `curl https://photon.komoot.io/api/?q=test`. |
 | Slow results along a route | Photon is unreachable, so each route piece is searched through Nominatim, at one request per second. |
 | "Couldn't find a route to the destination" | OSRM is unavailable or found no road route. Tap **Retry**, or clear the destination. |
 | "Waiting for the car's location…" | No location has been set, or on a new emulator, location is off for the driver profile or the app lacks permission. Turn on location in the emulator's settings, tap **Grant access**, set a location (step 4), then tap **Retry**. |

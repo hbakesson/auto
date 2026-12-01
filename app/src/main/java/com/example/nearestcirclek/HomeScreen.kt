@@ -20,7 +20,6 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -38,7 +37,8 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
     private val settings = Settings(carContext)
 
     private var destination: Destination? = null
-    private var query = ""
+    private var query = "" // what's in the field now; only searched on submit
+    private var submitted: String? = null // the last submitted search; null shows the home list
     private var searchResults: List<Destination> = emptyList()
     private var searching = false
     private var searchError: Int? = null // message to show instead of results
@@ -72,13 +72,13 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         val builder = SearchTemplate.Builder(searchCallback)
             .setHeaderAction(Action.APP_ICON)
             .setSearchHint(carContext.getString(R.string.search_hint))
-            // The host ignores new initial text while the field is showing, so after a pick the
-            // typed text stays until the template is shown again (e.g. after Back from results).
-            .setInitialSearchText(query.ifBlank { destination?.name.orEmpty() })
+            // The host ignores new initial text while the field is showing (and newer hosts
+            // clear it when the template refreshes), so this mostly matters after Back.
+            .setInitialSearchText(submitted ?: destination?.name.orEmpty())
             .setShowKeyboardByDefault(false)
 
-        if (query.isNotBlank() && searching) return builder.setLoading(true).build()
-        return builder.setItemList(if (query.isBlank()) homeItems() else searchItems()).build()
+        if (submitted != null && searching) return builder.setLoading(true).build()
+        return builder.setItemList(if (submitted == null) homeItems() else searchItems()).build()
     }
 
     private fun homeItems(): ItemList {
@@ -158,20 +158,6 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         val items = ItemList.Builder().setNoItemsMessage(
             carContext.getString(searchError ?: R.string.no_destinations),
         )
-        if (searchError == R.string.search_failed_press_search) {
-            // Photon failed while typing. Offer the fallback as a tap rather than relying on the
-            // search key: some hosts clear the field when the template refreshes, so a submit
-            // would arrive empty. A tap is also an explicit request, as Nominatim requires.
-            val typed = query.trim()
-            items.addItem(
-                Row.Builder()
-                    .setTitle(carContext.getString(R.string.search_fallback_title, typed))
-                    .addText(carContext.getString(R.string.search_failed_press_search))
-                    .setImage(icon(R.drawable.ic_destination))
-                    .setOnClickListener { search(typed, debounce = false) }
-                    .build(),
-            )
-        }
         for (result in searchResults) {
             items.addItem(
                 Row.Builder()
@@ -181,6 +167,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
                     .setOnClickListener {
                         destination = result
                         query = ""
+                        submitted = null
                         searchResults = emptyList()
                         invalidate()
                     }
@@ -190,38 +177,47 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         return items.build()
     }
 
+    /**
+     * Searching starts only on submit (Return / the search key, or voice input), so the driver
+     * can type the whole destination first. Typing just records the text: no network calls,
+     * and no template refresh, which on newer hosts would clear the field mid-word.
+     */
     private val searchCallback = object : SearchTemplate.SearchCallback {
-        override fun onSearchTextChanged(searchText: String) = search(searchText, debounce = true)
-        override fun onSearchSubmitted(searchText: String) = search(searchText, debounce = false)
+        override fun onSearchTextChanged(searchText: String) {
+            query = searchText
+            // Clearing the field (e.g. with its ✕) goes back from results to the home list.
+            if (searchText.isBlank() && submitted != null) {
+                searchJob?.cancel()
+                submitted = null
+                searching = false
+                searchResults = emptyList()
+                invalidate()
+            }
+        }
+
+        override fun onSearchSubmitted(searchText: String) {
+            query = searchText
+            // Hosts also send a submit for an unchanged field; don't repeat a running search.
+            if (searchText.isBlank() || (searchText == submitted && searching)) return
+            search(searchText.trim())
+        }
     }
 
-    private fun search(text: String, debounce: Boolean) {
-        // The host reports a text change with the same text right after a submit. Restarting
-        // then would cancel the submitted search (the only one allowed to use the fallback).
-        if (debounce && text == query) return
+    private fun search(text: String) {
         searchJob?.cancel()
-        query = text
-        if (text.isBlank()) {
-            searching = false
-            searchResults = emptyList()
-            invalidate()
-            return
-        }
+        submitted = text
         searchJob = lifecycleScope.launch {
-            if (debounce) delay(SEARCH_DEBOUNCE_MS)
             searching = true
             invalidate()
             try {
-                // Only an explicit submit may fall back to Nominatim (no search-as-you-type there).
-                searchResults = destinationSearch.search(text.trim(), carLat, carLon, allowFallback = !debounce)
+                searchResults = destinationSearch.search(text, carLat, carLon)
                 searchError = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Destination search failed", e)
                 searchResults = emptyList()
-                // While typing, the fallback wasn't tried; a submit (search key or voice) will.
-                searchError = if (debounce) R.string.search_failed_press_search else R.string.search_failed
+                searchError = R.string.search_failed
             }
             searching = false
             invalidate()
@@ -257,7 +253,6 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
 
     private companion object {
         const val TAG = "NearbyStations"
-        const val SEARCH_DEBOUNCE_MS = 500L
         val LOCATION_PERMISSIONS =
             listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     }

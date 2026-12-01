@@ -23,8 +23,6 @@
     <string name="route_failed">Couldn\'t find a route to the destination. Try again.</string>
     <string name="no_destinations">No places found. Try another search.</string>
     <string name="search_failed">Search failed. Check the connection.</string>
-    <string name="search_failed_press_search">Search isn\'t answering. Tap to try another service.</string>
-    <string name="search_fallback_title">Search for \"%1$s\"</string>
     <string name="refresh">Refresh</string>
     <string name="grant_permission">Grant access</string>
     <string name="permission_needed">Location access is needed to find places near you.</string>

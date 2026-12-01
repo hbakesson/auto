@@ -13,19 +13,17 @@ class DestinationSearch(
 ) {
 
     /**
-     * Results are biased towards the given point, typically the car's position.
-     *
-     * @param allowFallback whether to ask [Nominatim] if Photon is unreachable. Pass true only
-     *   for an explicit submit: Nominatim's usage policy forbids search-as-you-type.
+     * Results are biased towards the given point, typically the car's position. Falls back to
+     * [Nominatim] if Photon is unreachable. Call only for an explicit submit, never while the
+     * driver types: Nominatim's usage policy forbids search-as-you-type.
      */
-    suspend fun search(query: String, biasLat: Double?, biasLon: Double?, allowFallback: Boolean): List<Destination> =
+    suspend fun search(query: String, biasLat: Double?, biasLon: Double?): List<Destination> =
         withContext(Dispatchers.IO) {
             val bias = if (biasLat != null && biasLon != null) "&lat=$biasLat&lon=$biasLon" else ""
             val url = "$endpoint?q=${URLEncoder.encode(query, "UTF-8")}&limit=$LIMIT$bias"
             try {
                 parse(Http.get(url))
             } catch (e: Exception) {
-                if (!allowFallback) throw e
                 Log.w(TAG, "Photon failed for destination search; trying Nominatim", e)
                 nominatim.destinations(query, biasLat, biasLon)
             }
