@@ -30,4 +30,11 @@
     <string name="settings_done">Klar</string>
     <string name="settings_primary">Primär</string>
     <string name="settings_keep_one">Minst en kedja måste vara vald</string>
+    <string name="mode_road">Längs denna vägen (%1$s)</string>
+    <string name="mode_road_plain">Längs denna vägen</string>
+    <string name="mode_no_heading">Kör en bit så att färdriktningen syns</string>
+    <string name="mode_destination">Mot destinationen</string>
+    <string name="mode_destination_none">Sök först ett mål på startsidan</string>
+    <string name="mode_nearest">Rakt av närmast</string>
+    <string name="road_failed">Kunde inte avgöra vilken väg du kör på. Kör en bit och försök igen.</string>
 </resources>

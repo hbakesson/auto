@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A route winding from bottom left up to a location pin: "on the way to the destination".
+  Same line weight as the other large icons, edge to edge in the 48-unit box.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Route -->
+    <path
+        android:pathData="M2.5,45.5 h9 c6,0 6,-9 12,-9 h10.5"
+        android:strokeWidth="2.7"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Pin -->
+    <path
+        android:pathData="M34,2 a11.5,11.5 0 0 0 -11.5,11.5 c0,8 11.5,18.5 11.5,18.5 s11.5,-10.5 11.5,-18.5 a11.5,11.5 0 0 0 -11.5,-11.5 z"
+        android:strokeWidth="2.7"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M34,9.5 a4,4 0 1 0 0,8 a4,4 0 1 0 0,-8 z"
+        android:fillColor="#FFFFFF" />
+</vector>

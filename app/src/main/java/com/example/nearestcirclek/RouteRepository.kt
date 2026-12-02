@@ -5,6 +5,10 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Driving routes, distances and times from the public OSRM demo server (no key).
@@ -25,6 +29,13 @@ class RouteRepository(private val baseUrl: String = "https://router.project-osrm
      */
     data class Via(val toPlace: Route, val detourSeconds: Double)
 
+    /**
+     * The road ahead of the car: [path] follows the road the car is on in its direction of
+     * travel. [ref] is its number as OSM writes it ("E4", "40"), [name] its street name;
+     * either may be null.
+     */
+    data class RoadAhead(val path: Path, val ref: String?, val name: String?)
+
     /** One entry per destination, in order; null where OSRM found no route. */
     suspend fun fromOrigin(
         originLat: Double,
@@ -40,6 +51,23 @@ class RouteRepository(private val baseUrl: String = "https://router.project-osrm
     suspend fun path(from: LatLon, to: LatLon): Path = withContext(Dispatchers.IO) {
         val coords = coordinates(listOf(from.lat to from.lon, to.lat to to.lon))
         parsePath(Http.get("$baseUrl/route/v1/driving/$coords?overview=simplified&geometries=geojson"))
+    }
+
+    /**
+     * The road the car is on, followed ahead in the direction [headingDegrees]. Routes to a
+     * point [AHEAD_METERS] straight ahead, starting in the direction of travel (OSRM's
+     * `bearings`), then keeps the route only while it stays on the starting road.
+     */
+    suspend fun roadAhead(car: LatLon, headingDegrees: Float): RoadAhead = withContext(Dispatchers.IO) {
+        val ahead = project(car, headingDegrees.toDouble(), AHEAD_METERS)
+        val coords = coordinates(listOf(car.lat to car.lon, ahead.lat to ahead.lon))
+        val bearing = headingDegrees.toInt().mod(360)
+        parseRoadAhead(
+            Http.get(
+                "$baseUrl/route/v1/driving/$coords?overview=false&steps=true&geometries=geojson" +
+                    "&bearings=$bearing,$BEARING_RANGE;",
+            ),
+        )
     }
 
     /**
@@ -62,6 +90,94 @@ class RouteRepository(private val baseUrl: String = "https://router.project-osrm
         points.joinToString(";") { (lat, lon) -> "$lon,$lat" }
 
     companion object {
+        /** How far ahead "along this road" looks. */
+        const val AHEAD_METERS = 40_000.0
+
+        // How far OSRM may deviate from the heading when snapping the start (degrees).
+        private const val BEARING_RANGE = 60
+
+        // Short steps (slip roads, roundabouts) may carry another name without leaving the road.
+        private const val CONNECTOR_METERS = 400.0
+
+        // Below this the starting road is too short to search along; use the whole route.
+        private const val MIN_ROAD_METERS = 3_000.0
+
+        // Points closer together than this add nothing to a corridor search.
+        private const val POINT_SPACING_METERS = 100.0
+
+        private const val EARTH_RADIUS = 6_371_000.0
+
+        /** The point [meters] from [from] in direction [degrees] (0 = north). */
+        internal fun project(from: LatLon, degrees: Double, meters: Double): LatLon {
+            val d = meters / EARTH_RADIUS
+            val bearing = Math.toRadians(degrees)
+            val lat1 = Math.toRadians(from.lat)
+            val lon1 = Math.toRadians(from.lon)
+            val lat2 = asin(sin(lat1) * cos(d) + cos(lat1) * sin(d) * cos(bearing))
+            val lon2 = lon1 + atan2(sin(bearing) * sin(d) * cos(lat1), cos(d) - sin(lat1) * sin(lat2))
+            return LatLon(Math.toDegrees(lat2), Math.toDegrees(lon2))
+        }
+
+        /**
+         * Turns an OSRM route with steps into the stretch that stays on the starting road:
+         * the road is the first step's `ref` (or its name if it has none), and steps are kept
+         * until one longer than [CONNECTOR_METERS] is on another road.
+         */
+        internal fun parseRoadAhead(json: String): RoadAhead {
+            val root = JSONObject(json)
+            val steps = root.optJSONArray("routes")?.optJSONObject(0)
+                ?.optJSONArray("legs")?.optJSONObject(0)?.optJSONArray("steps")
+            if (root.optString("code") != "Ok" || steps == null || steps.length() == 0) {
+                throw IOException("OSRM found no road ahead (${root.optString("code")})")
+            }
+            val all = List(steps.length()) { steps.getJSONObject(it) }
+            fun JSONObject.ref() = optString("ref").split(';').first().trim().ifEmpty { null }
+            fun JSONObject.name() = optString("name").trim().ifEmpty { null }
+            fun JSONObject.road() = ref() ?: name()
+
+            // The first named step, ignoring a short driveway or slip road at the start.
+            val first = all.firstOrNull { it.road() != null && it.optDouble("distance") >= CONNECTOR_METERS }
+                ?: all.firstOrNull { it.road() != null }
+            val road = first?.road()
+            val kept = if (road == null) {
+                all
+            } else {
+                val start = all.indexOf(first)
+                val end = (start until all.size).firstOrNull { i ->
+                    val step = all[i]
+                    step.road() != null && step.road() != road && step.optDouble("distance") > CONNECTOR_METERS
+                } ?: all.size
+                all.subList(0, end)
+                    .takeIf { s -> s.sumOf { it.optDouble("distance") } >= MIN_ROAD_METERS } ?: all
+            }
+
+            val points = mutableListOf<LatLon>()
+            for (step in kept) {
+                val coords = step.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
+                for (i in 0 until coords.length()) {
+                    val pair = coords.getJSONArray(i)
+                    val point = LatLon(lat = pair.getDouble(1), lon = pair.getDouble(0))
+                    val prev = points.lastOrNull()
+                    if (prev == null ||
+                        StationRepository.haversineMeters(prev.lat, prev.lon, point.lat, point.lon) >= POINT_SPACING_METERS
+                    ) {
+                        points += point
+                    }
+                }
+            }
+            // Keep the true end so the detour is measured to where the road stretch ends.
+            kept.last().optJSONObject("geometry")?.optJSONArray("coordinates")?.let { c ->
+                if (c.length() > 0) {
+                    val pair = c.getJSONArray(c.length() - 1)
+                    val end = LatLon(lat = pair.getDouble(1), lon = pair.getDouble(0))
+                    if (points.lastOrNull() != end) points += end
+                }
+            }
+            if (points.size < 2) throw IOException("OSRM road ahead has no geometry")
+            val path = Path(points, kept.sumOf { it.optDouble("distance") }, kept.sumOf { it.optDouble("duration") })
+            return RoadAhead(path, first?.ref(), first?.name())
+        }
+
         internal fun parse(json: String, destinationCount: Int): List<Route?> {
             val root = JSONObject(json)
             if (root.optString("code") != "Ok") return List(destinationCount) { null }

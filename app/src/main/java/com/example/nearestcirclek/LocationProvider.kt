@@ -37,6 +37,37 @@ class LocationProvider(private val context: Context) {
                 ) { cont.resume(it) }
             }
         }
-        return fresh ?: lm.getLastKnownLocation(provider)
+        return (fresh ?: lm.getLastKnownLocation(provider))?.also(::remember)
+    }
+
+    /**
+     * The direction of travel at [fix] in degrees (0 = north, clockwise), or null if unknown.
+     * Uses the fix's own bearing when the car is moving. Otherwise it takes the direction
+     * from an earlier fix this process saw at least [MIN_MOVE_METERS] away, so a parked car
+     * (or an emulator fed `geo fix` points) still gets one after it has moved.
+     */
+    fun heading(fix: Location): Float? {
+        if (fix.hasBearing() && (!fix.hasSpeed() || fix.speed >= MIN_SPEED_MPS)) return fix.bearing
+        val before = moved ?: return null
+        if (fix.time - before.time > MAX_AGE_MS || before.distanceTo(fix) < MIN_MOVE_METERS) return null
+        return (before.bearingTo(fix) + 360f) % 360f
+    }
+
+    private fun remember(fix: Location) {
+        synchronized(LocationProvider) {
+            val previous = last
+            if (previous != null && previous.distanceTo(fix) >= MIN_MOVE_METERS) moved = previous
+            last = fix
+        }
+    }
+
+    private companion object {
+        const val MIN_SPEED_MPS = 1.5f
+        const val MIN_MOVE_METERS = 30f
+        const val MAX_AGE_MS = 10 * 60 * 1000L
+
+        // Shared by every screen: the latest fix, and the latest one the car has since moved from.
+        @Volatile var last: Location? = null
+        @Volatile var moved: Location? = null
     }
 }

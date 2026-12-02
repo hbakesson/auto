@@ -31,9 +31,11 @@ import kotlinx.coroutines.launch
  * arrows, then three large-icon rows with a single word each: Bensin, Burgare, Ett stopp.
  * The icons carry the meaning, so there is no secondary text.
  *
- * A submitted search replaces the list with matching destinations. Picking one makes the
- * three rows search along the route to it instead of near the car, and adds a row
- * showing the destination that clears it when tapped.
+ * Each of the three opens [ModeScreen], which asks where to look: along this road, towards
+ * the destination, or simply the nearest.
+ *
+ * A submitted search replaces the list with matching destinations. Picking one sets the
+ * destination for "Mot destinationen", and adds a row showing it that clears it when tapped.
  */
 class HomeScreen(carContext: CarContext) : Screen(carContext) {
 
@@ -80,17 +82,11 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
             // clear it when the template refreshes), so this mostly matters after Back.
             .setInitialSearchText(submitted ?: destination?.name.orEmpty())
             .setShowKeyboardByDefault(false)
-            .setActionStrip(
-                // A small gear next to the field: which chains to search for.
-                ActionStrip.Builder()
-                    .addAction(
-                        Action.Builder()
-                            .setIcon(icon(R.drawable.ic_settings))
-                            .setOnClickListener { screenManager.push(SettingsScreen(carContext)) }
-                            .build(),
-                    )
-                    .build(),
-            )
+            .apply {
+                // The gear sits at the end of the last row (bottom right) where row actions
+                // exist; older hosts get it next to the search field instead.
+                if (!rowActions) setActionStrip(ActionStrip.Builder().addAction(settingsAction()).build())
+            }
 
         if (submitted != null && searching) return builder.setLoading(true).build()
         return builder.setItemList(if (submitted == null) homeItems() else searchItems()).build()
@@ -113,8 +109,18 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
         }
         addItem(categoryRow(R.drawable.ic_fuel_pump, R.string.fuel_title, Category.FUEL))
         addItem(categoryRow(R.drawable.ic_burger, R.string.burger_title, Category.BURGER))
-        addItem(categoryRow(R.drawable.ic_fuel_burger, R.string.combo_title, Category.COMBO))
+        addItem(categoryRow(R.drawable.ic_fuel_burger, R.string.combo_title, Category.COMBO, withSettings = true))
     }.build()
+
+    // Row.addAction needs Car API 6.
+    private val rowActions get() = carContext.carAppApiLevel >= CarAppApiLevels.LEVEL_6
+
+    // A small gear: which chains to search for.
+    private fun settingsAction(): Action =
+        Action.Builder()
+            .setIcon(icon(R.drawable.ic_settings))
+            .setOnClickListener { screenManager.push(SettingsScreen(carContext)) }
+            .build()
 
     /**
      * "Max detour from route: 3 km" with down/up arrow buttons (1 km steps). Row actions
@@ -126,7 +132,7 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
             .setTitle(carContext.getString(R.string.detour_row_title))
             .addText(carContext.getString(R.string.detour_row_value, km))
             .setImage(icon(R.drawable.ic_detour))
-        if (carContext.carAppApiLevel >= CarAppApiLevels.LEVEL_6) {
+        if (rowActions) {
             row.addAction(stepAction(R.drawable.ic_arrow_down, -1))
             row.addAction(stepAction(R.drawable.ic_arrow_up, +1))
         } else {
@@ -159,12 +165,18 @@ class HomeScreen(carContext: CarContext) : Screen(carContext) {
             }
             .build()
 
-    // A large icon and one word: the icon does the talking.
-    private fun categoryRow(@DrawableRes iconRes: Int, @StringRes titleRes: Int, category: Category): Row =
+    // A large icon and one word: the icon does the talking. The last row also carries the gear.
+    private fun categoryRow(
+        @DrawableRes iconRes: Int,
+        @StringRes titleRes: Int,
+        category: Category,
+        withSettings: Boolean = false,
+    ): Row =
         Row.Builder()
             .setTitle(carContext.getString(titleRes))
             .setImage(icon(iconRes), Row.IMAGE_TYPE_LARGE)
-            .setOnClickListener { screenManager.push(ResultsScreen(carContext, category, destination)) }
+            .setOnClickListener { screenManager.push(ModeScreen(carContext, category, destination)) }
+            .apply { if (withSettings && rowActions) addAction(settingsAction()) }
             .build()
 
     private fun searchItems(): ItemList {

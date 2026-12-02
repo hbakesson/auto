@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The road ahead in perspective: two edges meeting towards the horizon and a centre line
+  whose dashes shrink with distance. Line art in the same weight as ic_fuel_pump as drawn
+  (2.0 scaled by 1.345), and edge to edge in the 48-unit box like the other large icons.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Road edges -->
+    <path
+        android:pathData="M2,46 L19,2 M46,46 L29,2"
+        android:strokeWidth="2.7"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Centre line, dashes getting shorter and thinner towards the horizon -->
+    <path
+        android:pathData="M24,45.5 v-9"
+        android:strokeWidth="2.7"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M24,30 v-6"
+        android:strokeWidth="2.3"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M24,18.5 v-4"
+        android:strokeWidth="1.9"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M24,9.5 v-2.5"
+        android:strokeWidth="1.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+</vector>

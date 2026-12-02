@@ -30,4 +30,11 @@
     <string name="settings_done">Done</string>
     <string name="settings_primary">Primary</string>
     <string name="settings_keep_one">Keep at least one chain</string>
+    <string name="mode_road">Along this road (%1$s)</string>
+    <string name="mode_road_plain">Along this road</string>
+    <string name="mode_no_heading">Drive a little so the direction is known</string>
+    <string name="mode_destination">Towards the destination</string>
+    <string name="mode_destination_none">Search for a destination on the home screen first</string>
+    <string name="mode_nearest">Simply the nearest</string>
+    <string name="road_failed">Couldn\'t tell which road you\'re on. Drive a little and try again.</string>
 </resources>

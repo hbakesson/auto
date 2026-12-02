@@ -34,14 +34,17 @@ import kotlin.math.roundToInt
 
 /**
  * A host-drawn map with the nearest places for a [Category], each showing driving distance
- * and time from the car. Places are searched near [destination] if set, else near the car.
+ * and time from the car. Where it searches depends on [mode]: ahead on the road the car is
+ * on, along the route to a destination, or near the car.
  * Tapping a row hands the place to the car's navigation app.
  */
 class ResultsScreen(
     carContext: CarContext,
     private val category: Category,
-    private val destination: Destination?,
+    private val mode: SearchMode,
 ) : Screen(carContext) {
+
+    private val destination = (mode as? SearchMode.ToDestination)?.destination
 
     private sealed interface UiState {
         data object Loading : UiState
@@ -59,6 +62,9 @@ class ResultsScreen(
         data class Error(val messageRes: Int) : UiState
     }
 
+    /** The max deviation from the road or route, or null when searching near the car. */
+    private fun currentDetourKm(): Int? = if (mode == SearchMode.Nearest) null else settings.maxDetourKm
+
     private val locationProvider = LocationProvider(carContext)
     private val stationRepository = StationRepository()
     private val routeRepository = RouteRepository()
@@ -75,7 +81,7 @@ class ResultsScreen(
     @Suppress("DEPRECATION")
     override fun onGetTemplate(): Template = when (val s = state) {
         is UiState.Error -> MessageTemplate.Builder(carContext.getString(s.messageRes))
-            .setTitle(title(destination?.let { settings.maxDetourKm }))
+            .setTitle(title(currentDetourKm()))
             .setHeaderAction(Action.BACK)
             .addAction(
                 Action.Builder()
@@ -129,17 +135,11 @@ class ResultsScreen(
      * map is touched.) The destination itself shows on the home screen and as the map anchor.
      */
     private fun title(detourKm: Int?): String {
-        val base = carContext.getString(
-            when (category) {
-                Category.FUEL -> R.string.fuel_title
-                Category.BURGER -> R.string.burger_title
-                Category.COMBO -> R.string.results_combo
-            },
-        )
+        val base = carContext.getString(ModeScreen.categoryTitle(category))
         return detourKm?.let { carContext.getString(R.string.results_title_detour, it, base) } ?: base
     }
 
-    private fun mapTemplate(detourKm: Int? = destination?.let { settings.maxDetourKm }) = PlaceListMapTemplate.Builder()
+    private fun mapTemplate(detourKm: Int? = currentDetourKm()) = PlaceListMapTemplate.Builder()
         .setTitle(title(detourKm))
         .setHeaderAction(Action.BACK)
         .setCurrentLocationEnabled(true)
@@ -233,16 +233,16 @@ class ResultsScreen(
                     UiState.Error(R.string.no_location)
                 } else {
                     // Read once, so the search and the labels shown with the results agree.
-                    val detourKm = destination?.let { settings.maxDetourKm }
+                    val detourKm = currentDetourKm()
                     val plan = SearchPlan.of(category, settings)
-                    val stations = findStations(car.latitude, car.longitude, detourKm, plan)
+                    val stations = findStations(car, detourKm, plan)
                     UiState.Loaded(stations, car.latitude, car.longitude, detourKm, plan)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RouteUnavailableException) {
-                Log.w(TAG, "No route to the destination", e)
-                UiState.Error(R.string.route_failed)
+                Log.w(TAG, "No route to search along", e)
+                UiState.Error(e.messageRes)
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to load places", e)
                 UiState.Error(R.string.load_failed)
@@ -251,26 +251,47 @@ class ResultsScreen(
         }
     }
 
-    private suspend fun findStations(carLat: Double, carLon: Double, detourKm: Int?, plan: SearchPlan): List<Station> {
-        val dest = destination ?: return nearCar(carLat, carLon, plan)
+    private suspend fun findStations(fix: android.location.Location, detourKm: Int?, plan: SearchPlan): List<Station> {
+        val car = LatLon(fix.latitude, fix.longitude)
         val widthMeters = (detourKm ?: Settings.DEFAULT_MAX_DETOUR_KM) * 1_000.0
-        return alongRoute(LatLon(carLat, carLon), LatLon(dest.latitude, dest.longitude), widthMeters, plan)
+        return when (mode) {
+            SearchMode.Nearest -> nearCar(car.lat, car.lon, plan)
+            is SearchMode.ToDestination -> {
+                val dest = LatLon(mode.destination.latitude, mode.destination.longitude)
+                val path = route(R.string.route_failed) { routeRepository.path(car, dest) }
+                alongRoute(car, dest, path, widthMeters, plan)
+            }
+            SearchMode.AlongRoad -> {
+                // The road is followed in the direction of travel; without one there's no "ahead".
+                val heading = locationProvider.heading(fix)
+                    ?: throw RouteUnavailableException(R.string.road_failed, null)
+                val road = route(R.string.road_failed) { routeRepository.roadAhead(car, heading) }
+                alongRoute(car, road.path.points.last(), road.path, widthMeters, plan)
+            }
+        }
+    }
+
+    private suspend fun <T> route(messageRes: Int, block: suspend () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        throw RouteUnavailableException(messageRes, e)
     }
 
     /**
-     * With a destination: places within the driver's max detour ([Settings.maxDetourKm],
-     * straight line) of the driving route, ranked
-     * by the detour a stop adds, so the list has no needless detours. The chosen places are
-     * then listed in the order you reach them.
+     * Along a road or route: places within the driver's max detour ([Settings.maxDetourKm],
+     * straight line) of [path], ranked by the detour a stop adds on the way to [dest], so the
+     * list has no needless detours. The chosen places are then listed in the order you reach
+     * them.
      */
-    private suspend fun alongRoute(car: LatLon, dest: LatLon, widthMeters: Double, plan: SearchPlan): List<Station> = coroutineScope {
-        val path = try {
-            routeRepository.path(car, dest)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw RouteUnavailableException(e)
-        }
+    private suspend fun alongRoute(
+        car: LatLon,
+        dest: LatLon,
+        path: RouteRepository.Path,
+        widthMeters: Double,
+        plan: SearchPlan,
+    ): List<Station> = coroutineScope {
         val fetch: suspend (Brand) -> List<Station> = { brand ->
             stationRepository.alongRoute(brand, path.points, widthMeters)
         }
@@ -402,5 +423,5 @@ class ResultsScreen(
     }
 }
 
-/** OSRM could not route from the car to the destination. */
-private class RouteUnavailableException(cause: Throwable) : Exception(cause)
+/** OSRM could not give a route or road to search along; [messageRes] says which. */
+private class RouteUnavailableException(val messageRes: Int, cause: Throwable?) : Exception(cause)
