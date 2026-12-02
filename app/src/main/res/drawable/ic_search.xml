@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Magnifier in the same line style as ic_fuel_pump and ic_burger: "Where to?". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M21,9 a11,11 0 1 0 0,22 a11,11 0 1 0 0,-22 z"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFF" />
+    <path
+        android:pathData="M29,28.5 l9.5,9.5"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+</vector>

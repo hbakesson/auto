@@ -22,16 +22,20 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ## Architecture
 
 - **No custom UI or Activity.** This is a Car App Library (`androidx.car.app`) templated app. The manifest launches the library's `CarAppActivity`, which binds to `StationsCarAppService`. The service creates a `Session`, and the session creates `HomeScreen`. The car's templates host renders everything in the car's own (Volvo) style. Don't add Views or Compose: AAOS rejects them for this app category. The only custom visuals allowed are the vector icons in `res/drawable`:
-  - `ic_fuel_pump`, `ic_burger`, `ic_fuel_burger`, `ic_destination`, `ic_detour`, `ic_arrow_up` and `ic_arrow_down`, shown as `CarIcon`s.
+  - `ic_fuel_pump`, `ic_burger`, `ic_fuel_burger`, `ic_search`, `ic_destination`, `ic_detour`, `ic_close`, `ic_arrow_up` and `ic_arrow_down`, shown as `CarIcon`s.
   - The adaptive launcher icon: `ic_launcher`, built from `_background` and `_foreground`.
-- **`HomeScreen`** is a `SearchTemplate`. With an empty query it lists, in order:
-  - The "Max avvikelse från rutt" row (`detourRow`). It has down and up arrows as row actions (`Row.addAction`, Car API 6+) that step `Settings.maxDetourKm` by 1 km. On older hosts, tapping the row steps up and wraps.
-  - A row for the chosen destination, if one is set.
-  - Three large-icon rows: fuel, burger and combo. Each has a title plus one line, which switches to the `*_text_route` ("on the way") string when a destination is set.
+- **`HomeScreen`** is a `GridTemplate`: four large icon tiles (`GridItem.IMAGE_TYPE_LARGE`), no dividers, a one-word title each. The order is Bensin, Burgare, Ett stopp (combo), then Resmål ("Where to?"). The design goal is big icons and minimal text, because the driver glances at it while driving.
+  - The host fits **four tiles per row** in the portrait panel, so a title longer than about 9 characters gets cut off. Keep tile titles to one short word, with no subtitles on the category tiles.
+  - The destination tile shows `ic_search` and "Resmål" until a destination is set. Then it shows `ic_destination`, the destination name, and "≤ 3 km" (the max detour).
+  - It opens `DestinationScreen` with `pushForResult`. A `DestinationScreen.Result` sets or clears the destination; Back alone changes nothing.
+  - It also asks for location permission through `CarContext.requestPermissions`.
+- **`DestinationScreen`** is a `SearchTemplate`. With an empty field it lists:
+  - The "Max avvikelse från rutt" row (`detourRow`). It has down and up arrows as row actions (`Row.addAction`, Car API 6+) that step `Settings.maxDetourKm` by 1 km. On older hosts, tapping the row steps up and wraps. Pressing an arrow at the 1 or 10 km limit shows a `CarToast`.
+  - "Rensa destination" (`ic_close`), if a destination is set.
 
-  When no destination is set, the detour row reads "3 km · used with a destination". Pressing an arrow at the 1 or 10 km limit shows a `CarToast`. When nothing is found along a route, the empty message names the detour used and suggests raising it. Keep the UI text short and glanceable: the driver reads it while driving.
+  The detour setting lives here, not on the home grid, because it only matters with a destination. When nothing is found along a route, the empty message names the detour used and points to this screen.
 
-  Destination search runs **only on submit** (Return, the keyboard's ✓, or voice input). `onSearchTextChanged` just records the text, and only refreshes the template when the field is cleared, which returns to the home list. Don't search or `invalidate()` while the driver types: a newer templates host clears the field whenever the template refreshes. A submitted search lists its matches (`submitted != null`), and picking one sets the destination. The host also ignores `setInitialSearchText` changes while the field is showing. It also asks for location permission through `CarContext.requestPermissions`.
+  Destination search runs **only on submit** (Return, the keyboard's ✓, or voice input). `onSearchTextChanged` just records the text, and only refreshes the template when the field is cleared, which returns to the home list. Don't search or `invalidate()` while the driver types: a newer templates host clears the field whenever the template refreshes. A submitted search lists its matches (`submitted != null`), and picking one returns it to `HomeScreen`. The host also ignores `setInitialSearchText` changes while the field is showing.
 - **`ResultsScreen`** takes a `Category` (`Brand`s with counts, defined in `Brand.kt`) and draws a `PlaceListMapTemplate`. That template is allowed by the `androidx.car.app.MAP_TEMPLATES` permission and the `POI` category. Without a destination (`nearCar`), it finds places near the car. `RouteRepository.fromOrigin` adds driving distance and time with one OSRM `table` request (`router.project-osrm.org`). A few extra candidates are fetched, and the fastest to drive to are kept. With a destination (`alongRoute`), it works in four steps:
   1. `RouteRepository.path` gets the route line.
   2. `StationRepository.alongRoute` searches Photon with a `bbox` for each `Corridor` segment, in parallel, at most 6 segments. It keeps places within the driver's max detour of the line. That is `Settings.maxDetourKm`, stored in SharedPreferences: default 3 km, range 1–10 km.
