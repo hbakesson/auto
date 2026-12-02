@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Fuel pump and burger side by side: the paths of ic_fuel_pump and ic_burger, scaled to 60%.
+  Fuel pump and burger on a diagonal: the paths of ic_fuel_pump (top left) and ic_burger
+  (bottom right), each scaled to 76%. A diagonal fills the square icon box far better than
+  side by side, and the shapes don't touch: the pump's hose ends above the burger's bun.
   Stroke widths are raised so they match the other icons after scaling.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -9,10 +11,10 @@
     android:viewportWidth="48"
     android:viewportHeight="48">
     <group
-        android:scaleX="0.6"
-        android:scaleY="0.6"
-        android:translateX="-1"
-        android:translateY="10">
+        android:scaleX="0.76"
+        android:scaleY="0.76"
+        android:translateX="-3.48"
+        android:translateY="-4.24">
         <path
             android:pathData="M13,8 h12 a3,3 0 0 1 3,3 v29 h-18 v-29 a3,3 0 0 1 3,-3 z"
             android:strokeWidth="3.4"
@@ -39,10 +41,10 @@
             android:strokeLineCap="round" />
     </group>
     <group
-        android:scaleX="0.6"
-        android:scaleY="0.6"
-        android:translateX="21"
-        android:translateY="10">
+        android:scaleX="0.76"
+        android:scaleY="0.76"
+        android:translateX="15.76"
+        android:translateY="14.24">
         <path
             android:pathData="M9,23 a15,12 0 0 1 30,0 z"
             android:strokeWidth="3.4"

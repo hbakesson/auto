@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A gear in the same line style as the other icons: opens the settings. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M38.55,20.37 L43.75,20.87 L43.75,27.13 L38.55,27.63 L36.86,31.73 L40.18,35.76 L35.76,40.18 L31.73,36.86 L27.63,38.55 L27.13,43.75 L20.87,43.75 L20.37,38.55 L16.27,36.86 L12.24,40.18 L7.82,35.76 L11.14,31.73 L9.45,27.63 L4.25,27.13 L4.25,20.87 L9.45,20.37 L11.14,16.27 L7.82,12.24 L12.24,7.82 L16.27,11.14 L20.37,9.45 L20.87,4.25 L27.13,4.25 L27.63,9.45 L31.73,11.14 L35.76,7.82 L40.18,12.24 L36.86,16.27 Z"
+        android:strokeWidth="2.6"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M24,17 a7,7 0 1 0 0,14 a7,7 0 1 0 0,-14 z"
+        android:strokeWidth="2.6"
+        android:strokeColor="#FFFFFF" />
+</vector>

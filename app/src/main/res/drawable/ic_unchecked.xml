@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An empty ring: this chain is not chosen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:pathData="M24,6 a18,18 0 1 0 0,36 a18,18 0 1 0 0,-36 z"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFF" />
+</vector>

@@ -5,18 +5,14 @@
     <string name="fuel_title">Fuel</string>
     <string name="burger_title">Burgers</string>
     <string name="combo_title">One stop</string>
-    <string name="destination_tile_title">Where to?</string>
-    <string name="destination_tile_text">≤ %1$d km</string>
-    <string name="destination_clear_title">Clear destination</string>
+    <string name="destination_clear">Tap to clear</string>
     <string name="detour_row_title">Max detour from route</string>
     <string name="detour_row_value">%1$d km</string>
     <string name="detour_limit">Choose %1$d–%2$d km</string>
     <string name="results_title_detour">≤ %1$d km · %2$s</string>
-    <string name="results_fuel">Circle K</string>
-    <string name="results_burger">Max &amp; McDonald\'s</string>
     <string name="results_combo">Fuel + Burgers</string>
     <string name="no_combos">No Circle K with a burger place next door nearby.</string>
-    <string name="no_along_route">Nothing within %1$d km of the route. Raise Max detour under Where to?</string>
+    <string name="no_along_route">Nothing within %1$d km of the route. Raise Max detour on the home screen.</string>
     <string name="detour_title">%1$s +%2$d min</string>
     <string name="route_failed">Couldn\'t find a route to the destination. Try again.</string>
     <string name="no_destinations">No places found. Try another search.</string>
@@ -28,4 +24,9 @@
     <string name="no_stations">Nothing found nearby.</string>
     <string name="load_failed">Couldn\'t load places. Check the connection and try again.</string>
     <string name="retry">Try again</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_fuel">Fuel stations</string>
+    <string name="settings_burger">Burger chains</string>
+    <string name="settings_primary">Primary</string>
+    <string name="settings_keep_one">Keep at least one chain</string>
 </resources>

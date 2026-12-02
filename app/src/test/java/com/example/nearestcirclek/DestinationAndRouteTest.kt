@@ -18,6 +18,27 @@ class DestinationAndRouteTest {
     }
 
     @Test
+    fun brandNameMatch_newChainsMatchTheirNamesOnly() {
+        assertTrue(Brand.ST1.nameMatch.containsMatchIn("St1 Kungens Kurva"))
+        assertTrue(Brand.ST1.nameMatch.containsMatchIn("ST 1"))
+        assertFalse(Brand.ST1.nameMatch.containsMatchIn("Stadshuset"))
+        assertTrue(Brand.INGO.nameMatch.containsMatchIn("Ingo Bromma"))
+        assertFalse(Brand.INGO.nameMatch.containsMatchIn("Bingo"))
+        assertTrue(Brand.OKQ8.nameMatch.containsMatchIn("OKQ8 Arninge"))
+        assertTrue(Brand.DIN_X.nameMatch.containsMatchIn("Din-X"))
+        assertTrue(Brand.BRODERNAS.nameMatch.containsMatchIn("Brödernas Kungsholmen"))
+        assertTrue(Brand.BURGER_KING.nameMatch.containsMatchIn("Burger King"))
+        assertFalse(Brand.SHELL.nameMatch.containsMatchIn("Shellac"))
+    }
+
+    @Test
+    fun brandKinds_haveTenChainsEach() {
+        assertEquals(10, Brand.of(Brand.Kind.FUEL).size)
+        assertEquals(10, Brand.of(Brand.Kind.BURGER).size)
+        assertEquals(Brand.CIRCLE_K, Brand.of(Brand.Kind.FUEL).first())
+    }
+
+    @Test
     fun parsePhoton_forBurgerBrand_setsBrandAndFallsBackOnName() {
         val json = """{"features":[
             {"properties":{"osm_type":"N","osm_id":1,"name":"Max"},"geometry":{"coordinates":[18.07,59.33]}},

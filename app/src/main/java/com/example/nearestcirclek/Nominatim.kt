@@ -56,7 +56,7 @@ class Nominatim(private val endpoint: String = "https://nominatim.openstreetmap.
             for (i in 0 until results.length()) {
                 val r = results.getJSONObject(i)
                 // Nominatim matches any object with the name; keep only the chain's amenity.
-                if (r.optString("category") != "amenity" || r.optString("type") != brand.amenity) continue
+                if (r.optString("category") != "amenity" || r.optString("type") !in brand.amenities) continue
                 val name = r.optString("name")
                 if (!brand.nameMatch.containsMatchIn(name)) continue
                 val lat = r.optString("lat").toDoubleOrNull() ?: continue

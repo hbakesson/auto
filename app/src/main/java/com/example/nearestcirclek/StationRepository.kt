@@ -134,7 +134,9 @@ class StationRepository(
 
     private fun photonUrl(brand: Brand, lat: Double, lon: Double, count: Int): String =
         "$photonEndpoint?q=${URLEncoder.encode(brand.photonQuery, "UTF-8")}" +
-            "&lat=$lat&lon=$lon&limit=${maxOf(PHOTON_LIMIT, count)}&osm_tag=amenity:${brand.amenity}"
+            "&lat=$lat&lon=$lon&limit=${maxOf(PHOTON_LIMIT, count)}" +
+            // Several include filters are OR'ed by Photon.
+            brand.amenities.joinToString("") { "&osm_tag=amenity:$it" }
 
     companion object {
         private const val TAG = "NearbyStations"
@@ -144,7 +146,7 @@ class StationRepository(
 
         internal fun buildQuery(brand: Brand, lat: Double, lon: Double, radius: Int): String {
             val around = "around:$radius,$lat,$lon"
-            val filter = "[\"amenity\"=\"${brand.amenity}\"]"
+            val filter = "[\"amenity\"~\"^(${brand.amenities.joinToString("|")})$\"]"
             // Most places carry a brand tag; some older entries only have the chain in the name.
             return """
                 [out:json][timeout:25];

@@ -5,18 +5,14 @@
     <string name="fuel_title">Bensin</string>
     <string name="burger_title">Burgare</string>
     <string name="combo_title">Ett stopp</string>
-    <string name="destination_tile_title">Resmål</string>
-    <string name="destination_tile_text">≤ %1$d km</string>
-    <string name="destination_clear_title">Rensa destination</string>
+    <string name="destination_clear">Tryck för att rensa</string>
     <string name="detour_row_title">Max avvikelse från rutt</string>
     <string name="detour_row_value">%1$d km</string>
     <string name="detour_limit">Välj %1$d–%2$d km</string>
     <string name="results_title_detour">≤ %1$d km · %2$s</string>
-    <string name="results_fuel">Circle K</string>
-    <string name="results_burger">Max &amp; McDonald\'s</string>
     <string name="results_combo">Bensin + Hamburgare</string>
     <string name="no_combos">Ingen Circle K med hamburgare intill i närheten.</string>
-    <string name="no_along_route">Inget inom %1$d km från rutten. Öka Max avvikelse under Vart ska du?</string>
+    <string name="no_along_route">Inget inom %1$d km från rutten. Öka Max avvikelse på startsidan.</string>
     <string name="detour_title">%1$s +%2$d min</string>
     <string name="route_failed">Kunde inte hitta en väg till destinationen. Försök igen.</string>
     <string name="no_destinations">Inga platser hittades. Prova en annan sökning.</string>
@@ -28,4 +24,9 @@
     <string name="no_stations">Inget hittades i närheten.</string>
     <string name="load_failed">Kunde inte ladda platser. Kontrollera anslutningen och försök igen.</string>
     <string name="retry">Försök igen</string>
+    <string name="settings_title">Inställningar</string>
+    <string name="settings_fuel">Bensinstationer</string>
+    <string name="settings_burger">Hamburgerkedjor</string>
+    <string name="settings_primary">Primär</string>
+    <string name="settings_keep_one">Minst en kedja måste vara vald</string>
 </resources>

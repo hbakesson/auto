@@ -45,12 +45,16 @@ class ResultsScreen(
 
     private sealed interface UiState {
         data object Loading : UiState
-        /** [detourKm] is the max deviation used, or null when searching near the car. */
+        /**
+         * [detourKm] is the max deviation used, or null when searching near the car. [plan]
+         * is the search the results came from (the driver may change the chains later).
+         */
         data class Loaded(
             val stations: List<Station>,
             val carLat: Double,
             val carLon: Double,
             val detourKm: Int?,
+            val plan: SearchPlan,
         ) : UiState
         data class Error(val messageRes: Int) : UiState
     }
@@ -87,16 +91,20 @@ class ResultsScreen(
             // Along a route, point at the setting that would find more.
             val noItems = when {
                 s.detourKm != null -> carContext.getString(R.string.no_along_route, s.detourKm)
-                category.pairedWith.isEmpty() -> carContext.getString(R.string.no_stations)
+                s.plan.pairedWith.isEmpty() -> carContext.getString(R.string.no_stations)
                 else -> carContext.getString(R.string.no_combos)
             }
             val items = ItemList.Builder().setNoItemsMessage(noItems)
+            val numbered = s.plan.groups.first().brands.toSet()
+            // Combo rows name both chains when the driver uses more than one fuel chain.
+            val namesStation = s.plan.pairedWith.isNotEmpty() && numbered.size > 1
             var number = 0
             for (station in s.stations) {
-                // Number the main chain 1, 2, 3; mark the extra McDonald's with "M".
-                val label = if (station.brand == Brand.MCDONALDS && category == Category.BURGER) "M"
-                else (++number).toString()
-                items.addItem(stationRow(station, label, s.carLat, s.carLon, showAddress = s.stations.size <= 3))
+                // Number the primary chain 1, 2, 3; mark another chain with its initial ("M").
+                val label = if (station.brand in numbered) (++number).toString() else station.brand.markerLabel
+                items.addItem(
+                    stationRow(station, label, s.carLat, s.carLon, showAddress = s.stations.size <= 3, namesStation),
+                )
             }
             mapTemplate(s.detourKm)
                 .setItemList(items.build())
@@ -115,7 +123,7 @@ class ResultsScreen(
     }
 
     /**
-     * "Circle K", or along a route "≤ 3 km · Circle K" with the max deviation the results were
+     * "Bensin", or along a route "≤ 3 km · Bensin" with the max deviation the results were
      * searched with. The value goes first because the host cuts the title off after about 17
      * characters. (The action strip isn't used for it: newer hosts hide the strip until the
      * map is touched.) The destination itself shows on the home screen and as the map anchor.
@@ -123,8 +131,8 @@ class ResultsScreen(
     private fun title(detourKm: Int?): String {
         val base = carContext.getString(
             when (category) {
-                Category.FUEL -> R.string.results_fuel
-                Category.BURGER -> R.string.results_burger
+                Category.FUEL -> R.string.fuel_title
+                Category.BURGER -> R.string.burger_title
                 Category.COMBO -> R.string.results_combo
             },
         )
@@ -150,6 +158,7 @@ class ResultsScreen(
         carLat: Double,
         carLon: Double,
         showAddress: Boolean,
+        namesStation: Boolean,
     ): Row {
         // Distance and time spans let the host format them in the driver's units and locale.
         val meters = station.driveMeters
@@ -172,7 +181,7 @@ class ResultsScreen(
             .setMarker(PlaceMarker.Builder().setLabel(label).build())
             .build()
         return Row.Builder()
-            .setTitle(title(station))
+            .setTitle(title(station, namesStation))
             .addText(details)
             .apply { if (showAddress) station.address?.let { addText(it) } }
             .setMetadata(Metadata.Builder().setPlace(place).build())
@@ -181,22 +190,25 @@ class ResultsScreen(
     }
 
     /**
-     * For combo results every row is a Circle K (the screen title says so), so the row title
-     * names the burger chain next door instead. "Circle K + McDonald's" is too wide for the
-     * portrait map panel: it wraps, and four rows no longer fit without scrolling.
+     * The chain name, not the OSM name: "Circle K Boländerna +2 min" wraps in the panel.
+     * The map marker and the address line show which one it is.
+     *
+     * For combo results with a single fuel chain, every row is that chain, so the title names
+     * the burger chain next door instead. With several fuel chains ([namesStation]) it names
+     * both in short form ("OKQ8 + Max"). "Circle K + McDonald's" is too wide for the portrait
+     * map panel: it wraps, and four rows no longer fit without scrolling.
      */
-    private fun title(station: Station): String {
-        // The chain name, not the OSM name: "Circle K Boländerna +2 min" wraps in the panel.
-        // The map marker and the address line show which one it is.
-        val brand = station.nearbyFood?.brand ?: station.brand
+    private fun title(station: Station, namesStation: Boolean): String {
+        val food = station.nearbyFood?.brand
+        val (full, short) = when {
+            food == null -> station.brand.displayName to station.brand.shortName
+            namesStation -> "${station.brand.shortName} + ${food.shortName}".let { it to it }
+            else -> food.displayName to food.shortName
+        }
         // On the way to a destination, show what the stop costs: "Max +3 min". Nothing when
         // it's under a minute, i.e. right on the way.
         val detourMinutes = station.detourSeconds?.let { (it / 60).roundToInt() } ?: 0
-        return if (detourMinutes >= 1) {
-            carContext.getString(R.string.detour_title, brand.shortName, detourMinutes)
-        } else {
-            brand.displayName
-        }
+        return if (detourMinutes >= 1) carContext.getString(R.string.detour_title, short, detourMinutes) else full
     }
 
     private fun navigateTo(station: Station) {
@@ -220,9 +232,11 @@ class ResultsScreen(
                 if (car == null) {
                     UiState.Error(R.string.no_location)
                 } else {
-                    // Read once, so the search and the label shown with the results agree.
+                    // Read once, so the search and the labels shown with the results agree.
                     val detourKm = destination?.let { settings.maxDetourKm }
-                    UiState.Loaded(findStations(car.latitude, car.longitude, detourKm), car.latitude, car.longitude, detourKm)
+                    val plan = SearchPlan.of(category, settings)
+                    val stations = findStations(car.latitude, car.longitude, detourKm, plan)
+                    UiState.Loaded(stations, car.latitude, car.longitude, detourKm, plan)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -237,10 +251,10 @@ class ResultsScreen(
         }
     }
 
-    private suspend fun findStations(carLat: Double, carLon: Double, detourKm: Int?): List<Station> {
-        val dest = destination ?: return nearCar(carLat, carLon)
+    private suspend fun findStations(carLat: Double, carLon: Double, detourKm: Int?, plan: SearchPlan): List<Station> {
+        val dest = destination ?: return nearCar(carLat, carLon, plan)
         val widthMeters = (detourKm ?: Settings.DEFAULT_MAX_DETOUR_KM) * 1_000.0
-        return alongRoute(LatLon(carLat, carLon), LatLon(dest.latitude, dest.longitude), widthMeters)
+        return alongRoute(LatLon(carLat, carLon), LatLon(dest.latitude, dest.longitude), widthMeters, plan)
     }
 
     /**
@@ -249,7 +263,7 @@ class ResultsScreen(
      * by the detour a stop adds, so the list has no needless detours. The chosen places are
      * then listed in the order you reach them.
      */
-    private suspend fun alongRoute(car: LatLon, dest: LatLon, widthMeters: Double): List<Station> = coroutineScope {
+    private suspend fun alongRoute(car: LatLon, dest: LatLon, widthMeters: Double, plan: SearchPlan): List<Station> = coroutineScope {
         val path = try {
             routeRepository.path(car, dest)
         } catch (e: CancellationException) {
@@ -261,12 +275,14 @@ class ResultsScreen(
             stationRepository.alongRoute(brand, path.points, widthMeters)
         }
 
-        val candidates = if (category.pairedWith.isEmpty()) {
-            category.brands.map { (brand, _) -> async { runCatching { fetch(brand) } } }
-                .awaitAll().orFailIfAllFailed()
-        } else {
-            category.brands.map { (brand, _) -> pairWithFood(brand, fetch) }
-        }
+        val candidates = plan.groups.map { group ->
+            async {
+                runCatching {
+                    if (plan.pairedWith.isEmpty()) fetchGroup(group.brands, fetch)
+                    else pairWithFood(group.brands, plan.pairedWith, fetch)
+                }
+            }
+        }.awaitAll().orFailIfAllFailed()
             // OSRM's table is limited in size; keep the places closest to the road.
             .let { lists -> lists.map { it.take(MAX_VIA_CANDIDATES / lists.size) } }
 
@@ -290,7 +306,7 @@ class ResultsScreen(
                 )
             }
                 .sortedBy { it.detourSeconds ?: Double.MAX_VALUE } // stable: ties keep road distance order
-                .take(category.brands[i].second)
+                .take(plan.groups[i].count)
                 .sortedBy { it.driveSeconds ?: Double.MAX_VALUE }
         }.flatten()
     }
@@ -300,20 +316,23 @@ class ResultsScreen(
      * and the fastest to drive to are kept, since the straight-line nearest isn't always the
      * quickest to reach.
      */
-    private suspend fun nearCar(carLat: Double, carLon: Double): List<Station> = coroutineScope {
-        val candidates = if (category.pairedWith.isEmpty()) {
-            category.brands.map { (brand, count) ->
-                async { runCatching { stationRepository.nearest(brand, carLat, carLon, count + EXTRA_CANDIDATES) } }
-            }.awaitAll().orFailIfAllFailed()
-        } else {
-            category.brands.map { (brand, count) ->
-                pairWithFood(brand) { b ->
-                    // A wide pool of each chain, taking whatever Photon finds (no slow Overpass).
-                    val size = if (b == brand) COMBO_STATION_POOL else COMBO_FOOD_POOL
-                    stationRepository.nearest(b, carLat, carLon, size, required = 1)
-                }.take(count + EXTRA_CANDIDATES)
+    private suspend fun nearCar(carLat: Double, carLon: Double, plan: SearchPlan): List<Station> = coroutineScope {
+        val candidates = plan.groups.map { group ->
+            val keep = group.count + EXTRA_CANDIDATES
+            async {
+                runCatching {
+                    if (plan.pairedWith.isEmpty()) {
+                        fetchGroup(group.brands) { b -> stationRepository.nearest(b, carLat, carLon, keep) }
+                    } else {
+                        pairWithFood(group.brands, plan.pairedWith) { b ->
+                            // A wide pool of each chain, taking whatever Photon finds (no slow Overpass).
+                            val size = if (b.kind == Brand.Kind.FUEL) COMBO_STATION_POOL else COMBO_FOOD_POOL
+                            stationRepository.nearest(b, carLat, carLon, size, required = 1)
+                        }
+                    }.take(keep)
+                }
             }
-        }
+        }.awaitAll().orFailIfAllFailed()
 
         val routes = try {
             routeRepository.fromOrigin(carLat, carLon, candidates.flatten().map { it.latitude to it.longitude })
@@ -331,22 +350,36 @@ class ResultsScreen(
                 station.copy(driveMeters = route?.meters, driveSeconds = route?.seconds)
             }
                 .sortedBy { it.driveSeconds ?: Double.MAX_VALUE }
-                .take(category.brands[i].second)
+                .take(plan.groups[i].count)
         }.flatten()
     }
 
     /**
-     * Places of [brand] that have one of the category's paired chains next door. Fetches a
-     * wide set of each chain with [fetch] and pairs them locally, so it costs one search per
-     * chain rather than one per station.
+     * Places of all [brands], fetched in parallel with [fetch] and merged, nearest first
+     * (by [Station.distanceMeters]: from the car, or from the route). Fails only if every
+     * chain failed.
      */
-    private suspend fun pairWithFood(brand: Brand, fetch: suspend (Brand) -> List<Station>): List<Station> =
+    private suspend fun fetchGroup(brands: List<Brand>, fetch: suspend (Brand) -> List<Station>): List<Station> =
         coroutineScope {
-            val stations = async { fetch(brand) }
-            val food = category.pairedWith.map { foodBrand -> async { runCatching { fetch(foodBrand) } } }
+            brands.map { brand -> async { runCatching { fetch(brand) } } }
                 .awaitAll().orFailIfAllFailed().flatten()
-            Combos.pair(stations.await(), food)
+                .sortedBy { it.distanceMeters }
         }
+
+    /**
+     * Places of [brands] that have one of the [food] chains next door. Fetches a wide set of
+     * each chain with [fetch] and pairs them locally, so it costs one search per chain rather
+     * than one per station.
+     */
+    private suspend fun pairWithFood(
+        brands: List<Brand>,
+        food: List<Brand>,
+        fetch: suspend (Brand) -> List<Station>,
+    ): List<Station> = coroutineScope {
+        val stations = async { fetchGroup(brands, fetch) }
+        val places = fetchGroup(food, fetch)
+        Combos.pair(stations.await(), places)
+    }
 
     /** Shows what we have if one chain fails; fails only if every chain failed. */
     private fun List<Result<List<Station>>>.orFailIfAllFailed(): List<List<Station>> {

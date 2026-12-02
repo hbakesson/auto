@@ -1,17 +1,26 @@
 # Energi
 
-An Android Automotive OS (AAOS) app for cars with Google built-in, such as the Volvo XC40 (2024). Its name, Energi, covers both kinds of refuelling it helps with: the car and the driver. The home screen is a clean grid of four large icons, each with a one-word title and no dividers. Three of them show how far it is, and how long it takes to drive, to:
+An Android Automotive OS (AAOS) app for cars with Google built-in, such as the Volvo XC40 (2024). Its name, Energi, covers both kinds of refuelling it helps with: the car and the driver. The home screen has a destination field on top (*Vart ska du?*), the max detour from the route under it, and three rows with a large icon and a single word. Each of the three shows how far it is, and how long it takes to drive, to:
 
-- **Bensin** (fuel pump): the three nearest Circle K stations.
-- **Burgare** (burger): the three nearest Max restaurants, followed by the nearest McDonald's.
-- **Ett stopp** (pump + burger): the four nearest Circle K stations that have a Max or McDonald's within 500 m, so you can refuel the car and yourself in one stop. Each row is titled with the burger chain next door; tapping it navigates to the Circle K.
+- **Bensin** (fuel pump): the three nearest stations of your primary fuel chain, followed by the nearest station of any other chain you chose.
+- **Burgare** (burger): the three nearest places of your primary burger chain, followed by the nearest place of any other chain you chose.
+- **Ett stopp** (pump + burger): the four nearest stations of your chosen fuel chains that have one of your burger chains within 500 m, so you can refuel the car and yourself in one stop. Tapping a row navigates to the station.
+
+### Choosing chains
+
+The small gear right of the search field opens **Inställningar** (Settings). It lists the ten largest fuel station chains in Sweden (Circle K, OKQ8, Preem, St1, Ingo, Qstar, Tanka, Shell, Bilisten, Din-X) and ten burger chains (McDonald's, Max, Burger King, Sibylla, Brödernas, Bastard Burgers, Frasses, Jureskogs, Prime Burger, Flippin' Burgers), with names as they appear in Google Maps.
+
+- Tap a chain to turn it on (✓) or off (○). At least one of each kind stays on.
+- Tap the ☆ at the end of a row to make that chain your **primary** one (★). The primary chain gets the top three places in the results.
+- The defaults match the original app: Circle K for fuel; Max (primary) and McDonald's for burgers.
+- Every chain you add is one more search, so many chains along a long route make results slower.
 
 Result rows show only the name, distance and driving time, so all four results fit in the portrait map panel without scrolling. The address is shown only when there are three results.
 
-The fourth tile, **Resmål** (*Where to?*, a magnifier), opens a search field for a destination, by typing or with the car's voice input. Type the whole destination and press Return (the keyboard's ✓) to search; nothing is looked up while you type. Once you pick a match, the tile shows the destination's name and max detour (for example *Uppsala ≤ 3 km*), and the other three tiles look for places **on the way** there instead of near the car. To go back to searching near the car, open the tile and tap **Rensa destination**.
+The search field at the top takes a destination, by typing or with the car's voice input. Type the whole destination and press Return (the keyboard's ✓) to search; nothing is looked up while you type. Once you pick a match, it appears as a row above the three icons, and they look for places **on the way** there instead of near the car. Tap the destination row to clear it and search near the car again.
 
 - The app gets the driving route from OSRM and searches Photon in up to six pieces along it. A place counts only if it is within the **max detour** of the road, measured in a straight line.
-- The default max detour is 3 km. Change it under the destination tile with the **Max detour from route** row (*Max avvikelse från rutt*), right under the search field. Its down and up arrows change the value in 1 km steps, from 1 to 10 km, and the value is saved. It lives there rather than on the home screen because it only matters when a destination is set. If nothing is found, the message suggests raising it. The results then show the value used first in their title, for example **≤ 3 km · Circle K**.
+- The default max detour is 3 km. Change it with the **Max detour from route** row (*Max avvikelse från rutt*), right under the search field. Its down and up arrows change the value in 1 km steps, from 1 to 10 km, and the value is saved. The setting only matters when a destination is set. If nothing is found, the message suggests raising it. The results then show the value used first in their title, for example **≤ 3 km · Circle K**.
 - One OSRM table request then gives, for each place, the drive from the car and the **detour**: car → place → destination, minus car → destination.
 - The places with the smallest detour are kept and listed in the order you reach them. A row shows the detour in its title, for example "Max +2 min", and nothing when the detour is under a minute. When the full name plus detour is too wide, McDonald's is shortened to "McD".
 
@@ -20,7 +29,7 @@ Distances and times are always counted from the car. Tap a place to navigate to 
 ## How it works
 
 - The app is built with the [Car App Library](https://developer.android.com/training/cars/apps) (`androidx.car.app` 1.7.0). It uses the **POI** category.
-- The car's own templates host draws everything in the car's style. The home screen is a `GridTemplate` with four large stylised icons: a fuel pump, a burger, the two side by side, and a magnifier (or a pin once a destination is set). Destination search and the max detour setting are on a separate `SearchTemplate` screen. Results appear in a `PlaceListMapTemplate` with numbered markers, and the extra McDonald's is marked **M**.
+- The car's own templates host draws everything in the car's style. The home screen is a `SearchTemplate`: the search field, then rows with three large stylised icons, a fuel pump, a burger, and the two side by side. The car draws thin dividers between rows and decides how large the icons are; apps in the POI category can't draw their own layout. Results appear in a `PlaceListMapTemplate` with numbered markers, and the extra McDonald's is marked **M**.
 - The icons and the launcher icon are vector drawables, Android's equivalent of SVG. The launcher icon is a white pin with a light-blue pump on dark slate.
 - The UI text is in English and Swedish and follows the car's language. The app name, "Energi", is the same in both.
 - Place data comes from OpenStreetMap, with no API key, through the [Photon](https://photon.komoot.io) geocoder. Destination search uses Photon too.
@@ -132,4 +141,5 @@ Production Volvo cars don't allow ADB sideloading. The usual way to install a th
 - **Fuel + Burger** pairs only the 25 Circle K and 50 places per burger chain nearest the car, or those within the max detour of the route. In rural areas a matching station further away can be missed.
 - Along a route, a burger place further from the road than the max detour isn't considered, even if it's next to a Circle K that is within it.
 - Station coverage and names depend on how complete the OpenStreetMap data is.
-- The car's host decides how many tiles fit per row on the home screen (four in the emulator's portrait panel) and how large the icons are drawn. Tile titles are cut off after about nine characters, so they are kept to one word.
+- The car's host decides how large the home screen icons are and draws dividers between rows. Big, full-screen tiles together with a search field aren't possible with the car's templates.
+- After you pick a destination, the search field keeps the text you typed until you go back to the home screen. The car's host doesn't let the app replace text in a field that is showing. The destination row below the field shows what was picked.
