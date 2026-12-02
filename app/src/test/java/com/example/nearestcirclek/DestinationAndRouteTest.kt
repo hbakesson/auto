@@ -26,15 +26,15 @@ class DestinationAndRouteTest {
         assertFalse(Brand.INGO.nameMatch.containsMatchIn("Bingo"))
         assertTrue(Brand.OKQ8.nameMatch.containsMatchIn("OKQ8 Arninge"))
         assertTrue(Brand.DIN_X.nameMatch.containsMatchIn("Din-X"))
-        assertTrue(Brand.BRODERNAS.nameMatch.containsMatchIn("Brödernas Kungsholmen"))
+        assertTrue(Brand.BASTARD_BURGERS.nameMatch.containsMatchIn("Bastard Burgers Södermalm"))
         assertTrue(Brand.BURGER_KING.nameMatch.containsMatchIn("Burger King"))
         assertFalse(Brand.SHELL.nameMatch.containsMatchIn("Shellac"))
     }
 
     @Test
-    fun brandKinds_haveTenChainsEach() {
+    fun brandKinds_tenFuelAndFiveBurgerChains() {
         assertEquals(10, Brand.of(Brand.Kind.FUEL).size)
-        assertEquals(10, Brand.of(Brand.Kind.BURGER).size)
+        assertEquals(5, Brand.of(Brand.Kind.BURGER).size)
         assertEquals(Brand.CIRCLE_K, Brand.of(Brand.Kind.FUEL).first())
     }
 

@@ -3,7 +3,8 @@ package com.example.nearestcirclek
 /**
  * A chain the app can search for in OpenStreetMap. Names are the chains' own brand names,
  * as they appear in Google Maps. Within each [Kind] the order is roughly by size in Sweden
- * (largest first); the settings screen lists them in this order.
+ * (largest first); the settings screen lists them in this order. There are ten fuel chains
+ * and the five most common burger chains.
  *
  * @param photonQuery free-text query sent to Photon.
  * @param nameMatch matches the chain's name in results (Photon and Overpass both match loosely).
@@ -32,16 +33,11 @@ enum class Brand(
 
     // Burger chains.
     MCDONALDS(Kind.BURGER, "McDonald's", shortName = "McD", photonQuery = "mcdonald's", nameMatch = name("""mc\s*donald"""), overpassRegex = "mc ?donald"),
-    // "Max" or "Max Burgers", but not "Maxi" or "Maximilian".
-    MAX(Kind.BURGER, "Max", photonQuery = "max", nameMatch = name("""^max(\s|$)"""), overpassRegex = "^max( |$)"),
+    // Listed in Google Maps as "Max Burgers". Matches "Max" or "Max Burgers", not "Maxi".
+    MAX(Kind.BURGER, "Max Burgers", shortName = "Max", photonQuery = "max", nameMatch = name("""^max(\s|$)"""), overpassRegex = "^max( |$)"),
     BURGER_KING(Kind.BURGER, "Burger King", shortName = "BK", photonQuery = "burger king", nameMatch = name("""burger\s*king"""), overpassRegex = "burger ?king"),
     SIBYLLA(Kind.BURGER, "Sibylla", photonQuery = "sibylla", nameMatch = name("""sibylla"""), overpassRegex = "sibylla"),
-    BRODERNAS(Kind.BURGER, "Brödernas", photonQuery = "brödernas", nameMatch = name("""br[öo]dernas"""), overpassRegex = "br[öo]dernas"),
     BASTARD_BURGERS(Kind.BURGER, "Bastard Burgers", shortName = "Bastard", photonQuery = "bastard burgers", nameMatch = name("""bastard\s*burger"""), overpassRegex = "bastard ?burger"),
-    FRASSES(Kind.BURGER, "Frasses", photonQuery = "frasses", nameMatch = name("""frasses"""), overpassRegex = "frasses"),
-    JURESKOGS(Kind.BURGER, "Jureskogs", photonQuery = "jureskogs", nameMatch = name("""jureskog"""), overpassRegex = "jureskog"),
-    PRIME_BURGER(Kind.BURGER, "Prime Burger", shortName = "Prime", photonQuery = "prime burger", nameMatch = name("""prime\s*burger"""), overpassRegex = "prime ?burger"),
-    FLIPPIN_BURGERS(Kind.BURGER, "Flippin' Burgers", shortName = "Flippin'", photonQuery = "flippin burgers", nameMatch = name("""flippin"""), overpassRegex = "flippin"),
     ;
 
     /**

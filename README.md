@@ -8,7 +8,12 @@ An Android Automotive OS (AAOS) app for cars with Google built-in, such as the V
 
 ### Choosing chains
 
-The small gear right of the search field opens **Inställningar** (Settings). It lists the ten largest fuel station chains in Sweden (Circle K, OKQ8, Preem, St1, Ingo, Qstar, Tanka, Shell, Bilisten, Din-X) and ten burger chains (McDonald's, Max, Burger King, Sibylla, Brödernas, Bastard Burgers, Frasses, Jureskogs, Prime Burger, Flippin' Burgers), with names as they appear in Google Maps.
+The small gear right of the search field opens the settings, with two tabs:
+
+- **Bensinstationer:** the ten largest fuel station chains in Sweden (Circle K, OKQ8, Preem, St1, Ingo, Qstar, Tanka, Shell, Bilisten, Din-X).
+- **Hamburgare:** the five most common burger chains (McDonald's, Max Burgers, Burger King, Sibylla, Bastard Burgers).
+
+Names are as they appear in Google Maps. Tap **Klar** at the top of a tab to go back.
 
 - Tap a chain to turn it on (✓) or off (○). At least one of each kind stays on.
 - Tap the ☆ at the end of a row to make that chain your **primary** one (★). The primary chain gets the top three places in the results.
