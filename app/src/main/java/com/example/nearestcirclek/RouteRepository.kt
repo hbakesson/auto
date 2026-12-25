@@ -98,7 +98,7 @@ class RouteRepository(private val baseUrl: String = "https://router.project-osrm
 
     companion object {
         /** How far ahead "along this road" looks. */
-        const val AHEAD_METERS = 40_000.0
+        const val AHEAD_METERS = 80_000.0
 
         // How far OSRM may deviate from the heading when snapping the start (degrees).
         private const val BEARING_RANGE = 60
