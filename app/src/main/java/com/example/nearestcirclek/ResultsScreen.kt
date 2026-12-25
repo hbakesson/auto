@@ -314,7 +314,7 @@ class ResultsScreen(
         val direction = locationProvider.direction(first)
             ?: throw RouteUnavailableException(R.string.road_failed, null)
         val car = LatLon(direction.fix.latitude, direction.fix.longitude)
-        val road = route(R.string.road_failed) { routeRepository.roadAhead(car, direction.bearing) }
+        val road = route(R.string.road_failed) { routeRepository.roadAhead(car, direction.bearing, maxOffRoadMeters) }
         Log.i(TAG, "Along ${ModeScreen.roadLabel(road.ref, road.name)}, heading ${direction.bearing.roundToInt()}°")
         if (state == UiState.FindingDirection) {
             state = UiState.Loading

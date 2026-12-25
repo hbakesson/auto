@@ -26,32 +26,36 @@ class RoadAheadTest {
         """{"code":"Ok","routes":[{"legs":[{"steps":[${steps.joinToString(",")}]}]}]}"""
 
     @Test
-    fun parseRoadAhead_keepsTheStartingRoadPastShortConnectors() {
+    fun parseRoadAhead_keepsTheStartingRoadPastConnectorsUpToTheMaxDetour() {
         val road = RouteRepository.parseRoadAhead(
             route(
                 step("", "Uppfart", 100.0, 18.000 to 59.33, 18.002 to 59.33),
                 step("E 4;E 20", "", 5_000.0, 18.002 to 59.33, 18.05 to 59.33, 18.09 to 59.33),
                 step("", "Rondell", 200.0, 18.09 to 59.33, 18.093 to 59.33),
-                step("E 4", "", 4_000.0, 18.093 to 59.33, 18.16 to 59.33),
-                step("73", "", 6_000.0, 18.16 to 59.33, 18.27 to 59.33),
+                step("", "Avfart", 2_500.0, 18.093 to 59.33, 18.13 to 59.33), // within 3 km
+                step("E 4", "", 4_000.0, 18.13 to 59.33, 18.20 to 59.33),
+                step("", "Ramp", 1_000.0, 18.20 to 59.33, 18.22 to 59.33), // after the road's last stretch
+                step("73", "", 6_000.0, 18.22 to 59.33, 18.33 to 59.33),
             ),
+            connectorMeters = 3_000.0,
         )
         assertEquals("E 4", road.ref)
-        assertEquals(9_300.0, road.path.meters, 1e-9) // stops before road 73
-        assertEquals(LatLon(59.33, 18.16), road.path.points.last())
+        assertEquals(11_800.0, road.path.meters, 1e-9) // stops where E4 ends, before the ramp to 73
+        assertEquals(LatLon(59.33, 18.20), road.path.points.last())
     }
 
     @Test
-    fun parseRoadAhead_usesTheWholeRouteWhenTheRoadIsShort() {
+    fun parseRoadAhead_endsWhereTheRoadChanges() {
         val road = RouteRepository.parseRoadAhead(
             route(
                 step("", "Storgatan", 1_000.0, 18.00 to 59.33, 18.02 to 59.33),
                 step("40", "", 8_000.0, 18.02 to 59.33, 18.15 to 59.33),
             ),
+            connectorMeters = 3_000.0,
         )
         assertEquals("Storgatan", road.name)
         assertNull(road.ref)
-        assertEquals(9_000.0, road.path.meters, 1e-9)
+        assertEquals(1_000.0, road.path.meters, 1e-9) // no fallback to the whole route
     }
 
     @Test

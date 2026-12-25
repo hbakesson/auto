@@ -56,9 +56,15 @@ class RouteRepository(private val baseUrl: String = "https://router.project-osrm
     /**
      * The road the car is on, followed ahead in the direction [headingDegrees]. Routes to a
      * point [AHEAD_METERS] straight ahead, starting in the direction of travel (OSRM's
-     * `bearings`), then keeps the route only while it stays on the starting road.
+     * `bearings`), then keeps the route only while it stays on the starting road. Steps on
+     * another road up to [connectorMeters] long (roundabouts, slip roads) still count as the
+     * same road: the driver's max detour, as they specified.
      */
-    suspend fun roadAhead(car: LatLon, headingDegrees: Float): RoadAhead = withContext(Dispatchers.IO) {
+    suspend fun roadAhead(
+        car: LatLon,
+        headingDegrees: Float,
+        connectorMeters: Double = Settings.DEFAULT_MAX_DETOUR_KM * 1_000.0,
+    ): RoadAhead = withContext(Dispatchers.IO) {
         val ahead = project(car, headingDegrees.toDouble(), AHEAD_METERS)
         val coords = coordinates(listOf(car.lat to car.lon, ahead.lat to ahead.lon))
         val bearing = headingDegrees.toInt().mod(360)
@@ -67,6 +73,7 @@ class RouteRepository(private val baseUrl: String = "https://router.project-osrm
                 "$baseUrl/route/v1/driving/$coords?overview=false&steps=true&geometries=geojson" +
                     "&bearings=$bearing,$BEARING_RANGE;",
             ),
+            connectorMeters,
         )
     }
 
@@ -96,11 +103,8 @@ class RouteRepository(private val baseUrl: String = "https://router.project-osrm
         // How far OSRM may deviate from the heading when snapping the start (degrees).
         private const val BEARING_RANGE = 60
 
-        // Short steps (slip roads, roundabouts) may carry another name without leaving the road.
-        private const val CONNECTOR_METERS = 400.0
-
-        // Below this the starting road is too short to search along; use the whole route.
-        private const val MIN_ROAD_METERS = 3_000.0
+        // A driveway or slip road at the start this short isn't the road the car is on.
+        private const val DRIVEWAY_METERS = 400.0
 
         // Points closer together than this add nothing to a corridor search.
         private const val POINT_SPACING_METERS = 100.0
@@ -121,9 +125,10 @@ class RouteRepository(private val baseUrl: String = "https://router.project-osrm
         /**
          * Turns an OSRM route with steps into the stretch that stays on the starting road:
          * the road is the first step's `ref` (or its name if it has none), and steps are kept
-         * until one longer than [CONNECTOR_METERS] is on another road.
+         * until one longer than [connectorMeters] is on another road. Places beyond that are
+         * not on this road and are never searched.
          */
-        internal fun parseRoadAhead(json: String): RoadAhead {
+        internal fun parseRoadAhead(json: String, connectorMeters: Double): RoadAhead {
             val root = JSONObject(json)
             val steps = root.optJSONArray("routes")?.optJSONObject(0)
                 ?.optJSONArray("legs")?.optJSONObject(0)?.optJSONArray("steps")
@@ -136,7 +141,7 @@ class RouteRepository(private val baseUrl: String = "https://router.project-osrm
             fun JSONObject.road() = ref() ?: name()
 
             // The first named step, ignoring a short driveway or slip road at the start.
-            val first = all.firstOrNull { it.road() != null && it.optDouble("distance") >= CONNECTOR_METERS }
+            val first = all.firstOrNull { it.road() != null && it.optDouble("distance") >= DRIVEWAY_METERS }
                 ?: all.firstOrNull { it.road() != null }
             val road = first?.road()
             val kept = if (road == null) {
@@ -145,10 +150,11 @@ class RouteRepository(private val baseUrl: String = "https://router.project-osrm
                 val start = all.indexOf(first)
                 val end = (start until all.size).firstOrNull { i ->
                     val step = all[i]
-                    step.road() != null && step.road() != road && step.optDouble("distance") > CONNECTOR_METERS
+                    step.road() != null && step.road() != road && step.optDouble("distance") > connectorMeters
                 } ?: all.size
-                all.subList(0, end)
-                    .takeIf { s -> s.sumOf { it.optDouble("distance") } >= MIN_ROAD_METERS } ?: all
+                // Connectors only count between stretches of the road, not after its last one.
+                val last = (start until end).last { all[it].road() == road }
+                all.subList(0, last + 1)
             }
 
             val points = mutableListOf<LatLon>()
