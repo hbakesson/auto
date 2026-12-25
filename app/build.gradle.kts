@@ -15,6 +15,14 @@ val signingProperties = Properties().apply {
     if (signingPropertiesFile.exists()) signingPropertiesFile.inputStream().use { load(it) }
 }
 
+// Google Routes API key, from local.properties (not in git) or -PGOOGLE_MAPS_API_KEY=...
+// Without it the app routes with the free OSRM server instead.
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val googleMapsApiKey: String = providers.gradleProperty("GOOGLE_MAPS_API_KEY").orNull
+    ?: localProperties.getProperty("GOOGLE_MAPS_API_KEY").orEmpty()
+
 android {
     // The code's package; independent of applicationId and safe to leave as is.
     namespace = "com.example.nearestcirclek"
@@ -27,6 +35,7 @@ android {
         targetSdk = 37
         versionCode = 5 // bump for every upload to Play
         versionName = "1.0.0"
+        buildConfigField("String", "GOOGLE_MAPS_API_KEY", "\"$googleMapsApiKey\"")
     }
 
     signingConfigs {

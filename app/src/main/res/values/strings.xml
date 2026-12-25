@@ -5,14 +5,14 @@
     <string name="fuel_title">Fuel</string>
     <string name="burger_title">Burgers</string>
     <string name="combo_title">One stop</string>
-    <string name="destination_clear">Tap to clear</string>
+    <string name="destination_go">Show places along the route</string>
     <string name="detour_row_title">Max detour from route</string>
     <string name="detour_row_value">%1$d km</string>
     <string name="detour_limit">Choose %1$d–%2$d km</string>
     <string name="results_title_detour">≤ %1$d km · %2$s</string>
     <string name="results_combo">Fuel + Burgers</string>
     <string name="no_combos">No Circle K with a burger place next door nearby.</string>
-    <string name="no_along_route">Nothing within %1$d km of the route. Raise Max detour on the home screen.</string>
+    <string name="no_along_route">Nothing within %1$d km of the route. Raise Max detour under Settings › GPS.</string>
     <string name="detour_title">%1$s +%2$d min</string>
     <string name="route_failed">Couldn\'t find a route to the destination. Try again.</string>
     <string name="no_destinations">No places found. Try another search.</string>
@@ -20,7 +20,6 @@
     <string name="refresh">Refresh</string>
     <string name="grant_permission">Allow location</string>
     <string name="permission_needed">Energi needs your location to find places near you.</string>
-    <string name="no_location">Waiting for the car\'s location…</string>
     <string name="no_stations">Nothing found nearby.</string>
     <string name="load_failed">Couldn\'t load places. Check the connection and try again.</string>
     <string name="retry">Try again</string>
@@ -28,13 +27,14 @@
     <string name="settings_fuel">Fuel stations</string>
     <string name="settings_burger">Burgers</string>
     <string name="settings_done">Done</string>
+    <string name="settings_gps">GPS</string>
+    <string name="destination_empty">Search for where you\'re going.</string>
     <string name="settings_primary">Primary</string>
     <string name="settings_keep_one">Keep at least one chain</string>
     <string name="mode_road">Along this road (%1$s)</string>
     <string name="mode_road_plain">Along this road</string>
     <string name="mode_no_heading">Drive a little so the direction is known</string>
     <string name="mode_destination">Towards the destination</string>
-    <string name="mode_destination_none">Search for a destination on the home screen first</string>
     <string name="mode_nearest">Simply the nearest</string>
     <string name="road_failed">Couldn\'t tell which road you\'re on. Drive a little and try again.</string>
 </resources>

@@ -3,7 +3,6 @@ package com.example.nearestcirclek
 import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.car.app.CarContext
-import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.CarColor
@@ -22,14 +21,13 @@ import kotlinx.coroutines.launch
  * rows, like the home screen:
  *  - "Längs denna vägen (40)": ahead on the road the car is on. The road number is looked up
  *    when the screen opens and filled in when it arrives.
- *  - "Mot destinationen": along the route to the destination searched for on the home
- *    screen. Without one, it says so and tapping it goes back to the search field.
+ *  - "Mot destinationen": opens [DestinationScreen] to search for a destination (and set
+ *    the max detour), then shows places along the route to it. Shows the last destination.
  *  - "Rakt av närmast": the nearest places in any direction.
  */
 class ModeScreen(
     carContext: CarContext,
     private val category: Category,
-    private val destination: Destination?,
 ) : Screen(carContext) {
 
     private val locationProvider = LocationProvider(carContext)
@@ -61,19 +59,8 @@ class ModeScreen(
                 row(
                     R.drawable.ic_toward_destination,
                     carContext.getString(R.string.mode_destination),
-                    destination?.name ?: carContext.getString(R.string.mode_destination_none),
-                ) {
-                    val dest = destination
-                    if (dest != null) {
-                        show(SearchMode.ToDestination(dest))
-                    } else {
-                        // Back to the home screen, where the search field is.
-                        CarToast.makeText(
-                            carContext, R.string.mode_destination_none, CarToast.LENGTH_LONG,
-                        ).show()
-                        screenManager.pop()
-                    }
-                },
+                    Trip.destination?.name,
+                ) { screenManager.push(DestinationScreen(carContext, category)) },
             )
             .addItem(row(R.drawable.ic_nearest, carContext.getString(R.string.mode_nearest), null) {
                 show(SearchMode.Nearest)
@@ -109,7 +96,7 @@ class ModeScreen(
     private fun lookUpRoad() {
         lifecycleScope.launch {
             try {
-                val fix = locationProvider.current() ?: return@launch
+                val fix = locationProvider.current()
                 val heading = locationProvider.heading(fix)
                 if (heading == null) {
                     noHeading = true

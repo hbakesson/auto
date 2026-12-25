@@ -68,6 +68,7 @@ class ResultsScreen(
     private val locationProvider = LocationProvider(carContext)
     private val stationRepository = StationRepository()
     private val routeRepository = RouteRepository()
+    private val googleRoutes = GoogleRoutes(carContext)
     private val settings = Settings(carContext)
     private var state: UiState = UiState.Loading
     private var loadJob: Job? = null
@@ -228,16 +229,13 @@ class ResultsScreen(
         invalidate()
         loadJob = lifecycleScope.launch {
             state = try {
+                // The car's fix, or the default position until it has one.
                 val car = locationProvider.current()
-                if (car == null) {
-                    UiState.Error(R.string.no_location)
-                } else {
-                    // Read once, so the search and the labels shown with the results agree.
-                    val detourKm = currentDetourKm()
-                    val plan = SearchPlan.of(category, settings)
-                    val stations = findStations(car, detourKm, plan)
-                    UiState.Loaded(stations, car.latitude, car.longitude, detourKm, plan)
-                }
+                // Read once, so the search and the labels shown with the results agree.
+                val detourKm = currentDetourKm()
+                val plan = SearchPlan.of(category, settings)
+                val stations = findStations(car, detourKm, plan)
+                UiState.Loaded(stations, car.latitude, car.longitude, detourKm, plan)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RouteUnavailableException) {
@@ -258,8 +256,12 @@ class ResultsScreen(
             SearchMode.Nearest -> nearCar(car.lat, car.lon, plan)
             is SearchMode.ToDestination -> {
                 val dest = LatLon(mode.destination.latitude, mode.destination.longitude)
-                val path = route(R.string.route_failed) { routeRepository.path(car, dest) }
-                alongRoute(car, dest, path, widthMeters, plan)
+                if (category == Category.FUEL) {
+                    fuelToDestination(car, dest, widthMeters, plan)
+                } else {
+                    val path = route(R.string.route_failed) { routeRepository.path(car, dest) }
+                    alongRoute(car, dest, path, widthMeters, plan)
+                }
             }
             SearchMode.AlongRoad -> {
                 // The road is followed in the direction of travel; without one there's no "ahead".
@@ -280,6 +282,79 @@ class ResultsScreen(
     }
 
     /**
+     * Bensin towards a destination, as the driver specified:
+     *  1. a driving route from the car to the destination (Google Routes API; OSRM if there
+     *     is no API key or Google fails),
+     *  2. the first three stations of the primary chain you pass on it, then the first
+     *     station of the other chosen chains ([RouteStops]),
+     *  3. never a station whose straight-line distance from the route exceeds the max
+     *     detour (Inställningar › GPS), nor one beside or behind the car.
+     * Rows show the driving distance and time from the car to each station.
+     */
+    private suspend fun fuelToDestination(
+        car: LatLon,
+        dest: LatLon,
+        maxOffRouteMeters: Double,
+        plan: SearchPlan,
+    ): List<Station> {
+        val path = route(R.string.route_failed) { routeTo(car, dest) }
+        val primary = plan.groups.first().brands
+        val others = plan.groups.drop(1).flatMap { it.brands }
+
+        suspend fun stops(line: List<LatLon>): List<RouteStops.Stop> = coroutineScope {
+            val fetch: suspend (Brand) -> List<Station> = { brand ->
+                stationRepository.alongRoute(brand, line, maxOffRouteMeters)
+            }
+            val found = listOf(primary, others).map { brands ->
+                async { runCatching { if (brands.isEmpty()) emptyList() else fetchGroup(brands, fetch) } }
+            }.awaitAll().orFailIfAllFailed()
+            RouteStops.pick(path.points, found[0], found[1], maxOffRouteMeters)
+        }
+
+        // Most stops are near the start: search the first stretch, the whole route only if
+        // that is too little (a long route is otherwise searched in coarse pieces).
+        val start = Corridor.prefix(path.points, NEAREST_FIRST_METERS)
+        var stops = stops(start)
+        val primaryFound = stops.count { it.station.brand in primary }
+        val othersMissing = others.isNotEmpty() && stops.none { it.station.brand in others }
+        if ((primaryFound < 3 || othersMissing) && start.size < path.points.size) stops = stops(path.points)
+
+        val places = stops.map { LatLon(it.station.latitude, it.station.longitude) }
+        val drives = try {
+            if (googleRoutes.available) {
+                googleRoutes.fromOrigin(car, places)
+            } else {
+                routeRepository.fromOrigin(car.lat, car.lon, places.map { it.lat to it.lon })
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Drive times failed; showing straight-line distances", e)
+            null
+        }
+        return stops.mapIndexed { i, stop ->
+            val drive = drives?.getOrNull(i)
+            stop.station.copy(driveMeters = drive?.meters, driveSeconds = drive?.seconds)
+        }
+    }
+
+    /** Google's route when there is an API key, else (or if Google fails) OSRM's. */
+    private suspend fun routeTo(car: LatLon, dest: LatLon): RouteRepository.Path {
+        if (googleRoutes.available) {
+            try {
+                return googleRoutes.route(car, dest)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Google route failed; using OSRM", e)
+            }
+        } else {
+            Log.i(TAG, "No GOOGLE_MAPS_API_KEY; routing with OSRM")
+        }
+        return routeRepository.path(car, dest)
+    }
+
+    /**
      * Along a road or route: places within the driver's max detour ([Settings.maxDetourKm],
      * straight line) of [path], ranked by the detour a stop adds on the way to [dest], so the
      * list has no needless detours. The chosen places are then listed in the order you reach
@@ -295,7 +370,6 @@ class ResultsScreen(
         val fetch: suspend (Brand) -> List<Station> = { brand ->
             stationRepository.alongRoute(brand, path.points, widthMeters)
         }
-
         val candidates = plan.groups.map { group ->
             async {
                 runCatching {
@@ -420,6 +494,9 @@ class ResultsScreen(
 
         // The OSRM demo server's table limit is 100 coordinates; car and destination use two.
         const val MAX_VIA_CANDIDATES = 60
+
+        // How much of the route to search first for the first fuel stops on the way.
+        const val NEAREST_FIRST_METERS = 120_000.0
     }
 }
 

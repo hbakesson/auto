@@ -31,6 +31,14 @@ internal object Http {
         conn.outputStream.use { it.write(formBody.toByteArray()) }
     }
 
+    fun postJson(url: String, json: String, headers: Map<String, String>): String = request(url) { conn ->
+        conn.requestMethod = "POST"
+        conn.doOutput = true
+        conn.setRequestProperty("Content-Type", "application/json")
+        headers.forEach { (name, value) -> conn.setRequestProperty(name, value) }
+        conn.outputStream.use { it.write(json.toByteArray()) }
+    }
+
     private fun request(url: String, configure: (HttpURLConnection) -> Unit): String {
         val parsed = URL(url)
         val host = parsed.host
@@ -50,7 +58,11 @@ internal object Http {
                 conn.readTimeout = 15_000
                 conn.setRequestProperty("User-Agent", USER_AGENT)
                 configure(conn)
-                if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode} from $url")
+                if (conn.responseCode !in 200..299) {
+                    // The body says why (e.g. Google's "API key not valid"); keep it short.
+                    val reason = conn.errorStream?.bufferedReader()?.use { it.readText() }?.take(300).orEmpty()
+                    throw IOException("HTTP ${conn.responseCode} from ${parsed.host}${parsed.path}: $reason")
+                }
                 return conn.inputStream.bufferedReader().use { it.readText() }
             } finally {
                 conn.disconnect()

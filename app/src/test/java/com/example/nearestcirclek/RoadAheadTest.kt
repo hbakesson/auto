@@ -55,6 +55,35 @@ class RoadAheadTest {
     }
 
     @Test
+    fun prefix_cutsTheRouteAfterTheGivenLength() {
+        // About 5.7 km between points along the parallel.
+        val line = listOf(LatLon(59.33, 18.0), LatLon(59.33, 18.1), LatLon(59.33, 18.2), LatLon(59.33, 18.3))
+        assertEquals(line.take(3), Corridor.prefix(line, 8_000.0))
+        assertEquals(line, Corridor.prefix(line, 100_000.0))
+    }
+
+    @Test
+    fun progress_isZeroBehindTheStartAndGrowsAlongTheRoute() {
+        // A road heading east from the car at 18.0.
+        val line = listOf(LatLon(59.33, 18.0), LatLon(59.33, 18.1), LatLon(59.33, 18.2))
+        assertEquals(0.0, Corridor.locate(59.33, 17.95, line).progressMeters, 1e-9) // behind
+        assertEquals(0.0, Corridor.locate(59.30, 17.99, line).progressMeters, 1e-9) // beside and back
+        val near = Corridor.locate(59.34, 18.05, line).progressMeters
+        val far = Corridor.locate(59.32, 18.15, line).progressMeters
+        assertEquals(2_840.0, near, 30.0) // half of the first 5.7 km piece
+        assertTrue(far > near)
+    }
+
+    @Test
+    fun destinationParse_dropsOtherCountries() {
+        val json = """{"features":[
+            {"properties":{"name":"Halden","countrycode":"NO"},"geometry":{"coordinates":[11.39,59.12]}},
+            {"properties":{"name":"Strömstad","countrycode":"SE"},"geometry":{"coordinates":[11.17,58.94]}}]}"""
+        assertEquals(listOf("Strömstad"), DestinationSearch.parse(json, onlyCountry = "SE").map { it.name })
+        assertEquals(2, DestinationSearch.parse(json).size)
+    }
+
+    @Test
     fun roadLabel_showsTheSignpostedNumber() {
         assertEquals("E4", ModeScreen.roadLabel("E 4", null))
         assertEquals("40", ModeScreen.roadLabel("40", "Kungsgatan"))

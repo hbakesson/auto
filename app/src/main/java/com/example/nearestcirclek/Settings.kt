@@ -81,9 +81,9 @@ class Settings(context: Context) {
         const val MAX_MAX_DETOUR_KM = 10
         private const val KEY_MAX_DETOUR_KM = "max_detour_km"
 
-        // Defaults keep the app's original behaviour: Circle K for fuel; Max, then McDonald's.
+        // Defaults: Circle K (primary) and Ingo for fuel; Max (primary) and McDonald's for burgers.
         private fun defaultChosen(kind: Brand.Kind): Set<Brand> = when (kind) {
-            Brand.Kind.FUEL -> setOf(Brand.CIRCLE_K)
+            Brand.Kind.FUEL -> setOf(Brand.CIRCLE_K, Brand.INGO)
             Brand.Kind.BURGER -> setOf(Brand.MAX, Brand.MCDONALDS)
         }
 

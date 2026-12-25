@@ -25,23 +25,15 @@ class Nominatim(private val endpoint: String = "https://nominatim.openstreetmap.
         return parsePlaces(Http.get(url), originLat, originLon, brand)
     }
 
-    /** Free-text destination search, preferring results near the bias point if given. */
-    fun destinations(query: String, biasLat: Double?, biasLon: Double?): List<Destination> {
-        // An unbounded viewbox only ranks nearby results higher; it doesn't exclude others.
-        val bias = if (biasLat != null && biasLon != null) {
-            val b = around(biasLat, biasLon, DESTINATION_BIAS_METERS)
-            "&viewbox=${b.minLon},${b.maxLat},${b.maxLon},${b.minLat}"
-        } else {
-            ""
-        }
-        val url = "$endpoint?format=jsonv2&addressdetails=1&limit=6" +
-            "&q=${URLEncoder.encode(query, "UTF-8")}$bias"
+    /** Free-text destination search anywhere in Sweden. */
+    fun destinations(query: String): List<Destination> {
+        val url = "$endpoint?format=jsonv2&addressdetails=1&limit=8&countrycodes=se" +
+            "&q=${URLEncoder.encode(query, "UTF-8")}"
         return parseDestinations(Http.get(url))
     }
 
     companion object {
         private const val LIMIT = 40
-        private const val DESTINATION_BIAS_METERS = 100_000.0
 
         /** A square box of half-width [radiusMeters] around a point. */
         fun around(lat: Double, lon: Double, radiusMeters: Double): Box {

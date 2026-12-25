@@ -5,14 +5,14 @@
     <string name="fuel_title">Bensin</string>
     <string name="burger_title">Burgare</string>
     <string name="combo_title">Ett stopp</string>
-    <string name="destination_clear">Tryck för att rensa</string>
+    <string name="destination_go">Visa ställen längs rutten</string>
     <string name="detour_row_title">Max avvikelse från rutt</string>
     <string name="detour_row_value">%1$d km</string>
     <string name="detour_limit">Välj %1$d–%2$d km</string>
     <string name="results_title_detour">≤ %1$d km · %2$s</string>
     <string name="results_combo">Bensin + Hamburgare</string>
     <string name="no_combos">Ingen Circle K med hamburgare intill i närheten.</string>
-    <string name="no_along_route">Inget inom %1$d km från rutten. Öka Max avvikelse på startsidan.</string>
+    <string name="no_along_route">Inget inom %1$d km från rutten. Öka Max avvikelse under Inställningar › GPS.</string>
     <string name="detour_title">%1$s +%2$d min</string>
     <string name="route_failed">Kunde inte hitta en väg till destinationen. Försök igen.</string>
     <string name="no_destinations">Inga platser hittades. Prova en annan sökning.</string>
@@ -20,7 +20,6 @@
     <string name="refresh">Uppdatera</string>
     <string name="grant_permission">Tillåt plats</string>
     <string name="permission_needed">Energi behöver din plats för att hitta ställen nära dig.</string>
-    <string name="no_location">Väntar på bilens position…</string>
     <string name="no_stations">Inget hittades i närheten.</string>
     <string name="load_failed">Kunde inte ladda platser. Kontrollera anslutningen och försök igen.</string>
     <string name="retry">Försök igen</string>
@@ -28,13 +27,14 @@
     <string name="settings_fuel">Bensinstationer</string>
     <string name="settings_burger">Hamburgare</string>
     <string name="settings_done">Klar</string>
+    <string name="settings_gps">GPS</string>
+    <string name="destination_empty">Sök efter vart du ska.</string>
     <string name="settings_primary">Primär</string>
     <string name="settings_keep_one">Minst en kedja måste vara vald</string>
     <string name="mode_road">Längs denna vägen (%1$s)</string>
     <string name="mode_road_plain">Längs denna vägen</string>
     <string name="mode_no_heading">Kör en bit så att färdriktningen syns</string>
     <string name="mode_destination">Mot destinationen</string>
-    <string name="mode_destination_none">Sök först ett mål på startsidan</string>
     <string name="mode_nearest">Rakt av närmast</string>
     <string name="road_failed">Kunde inte avgöra vilken väg du kör på. Kör en bit och försök igen.</string>
 </resources>

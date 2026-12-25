@@ -38,6 +38,16 @@ object Corridor {
     fun lengthMeters(line: List<LatLon>): Double =
         line.zipWithNext { a, b -> StationRepository.haversineMeters(a.lat, a.lon, b.lat, b.lon) }.sum()
 
+    /** The first [meters] of [line] (the whole line if it's shorter). */
+    fun prefix(line: List<LatLon>, meters: Double): List<LatLon> {
+        var travelled = 0.0
+        for (i in 1 until line.size) {
+            travelled += StationRepository.haversineMeters(line[i - 1].lat, line[i - 1].lon, line[i].lat, line[i].lon)
+            if (travelled >= meters) return line.subList(0, i + 1)
+        }
+        return line
+    }
+
     /** How many pieces to search a route of this length in. */
     fun segmentCount(line: List<LatLon>): Int =
         ceil(lengthMeters(line) / SEGMENT_METERS).toInt().coerceIn(1, MAX_SEGMENTS)
@@ -73,6 +83,49 @@ object Corridor {
                 maxLon = chunk.maxOf { it.lon } + lonPad,
             )
         }
+    }
+
+    /**
+     * Where a place sits relative to the route [line].
+     *
+     * @param offRouteMeters straight-line distance from the place to the nearest point of the
+     *   route: where you'd leave the route to drive there.
+     * @param progressMeters how far along the route (metres from its start) that point lies.
+     *   0.0 means it is the start itself, i.e. the place is beside or behind the car.
+     */
+    data class Located(val offRouteMeters: Double, val progressMeters: Double)
+
+    fun locate(lat: Double, lon: Double, line: List<LatLon>): Located {
+        if (line.size < 2) {
+            val only = line.single()
+            return Located(StationRepository.haversineMeters(lat, lon, only.lat, only.lon), 0.0)
+        }
+        // Each piece is projected onto a flat plane around the place (accurate at corridor
+        // scale); the distance travelled before it is summed with haversine, so progress is
+        // comparable between places far apart on a long route.
+        val kx = Math.toRadians(1.0) * EARTH_RADIUS * cos(Math.toRadians(lat))
+        val ky = Math.toRadians(1.0) * EARTH_RADIUS
+        var best = Double.MAX_VALUE
+        var progress = 0.0
+        var travelled = 0.0
+        for ((a, b) in line.zipWithNext()) {
+            val ax = (a.lon - lon) * kx
+            val ay = (a.lat - lat) * ky
+            val dx = (b.lon - a.lon) * kx
+            val dy = (b.lat - a.lat) * ky
+            val lengthSq = dx * dx + dy * dy
+            val t = if (lengthSq == 0.0) 0.0 else (-(ax * dx + ay * dy) / lengthSq).coerceIn(0.0, 1.0)
+            val px = ax + t * dx
+            val py = ay + t * dy
+            val distance = sqrt(px * px + py * py)
+            val pieceMeters = StationRepository.haversineMeters(a.lat, a.lon, b.lat, b.lon)
+            if (distance < best) {
+                best = distance
+                progress = travelled + t * pieceMeters
+            }
+            travelled += pieceMeters
+        }
+        return Located(best, progress)
     }
 
     /** Shortest straight-line distance from a point to the polyline, in metres. */
