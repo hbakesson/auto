@@ -10,6 +10,8 @@ import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarColor
+import androidx.car.app.model.CarIcon
 import androidx.car.app.model.CarLocation
 import androidx.car.app.model.Distance
 import androidx.car.app.model.DistanceSpan
@@ -22,6 +24,7 @@ import androidx.car.app.model.PlaceListMapTemplate
 import androidx.car.app.model.PlaceMarker
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
+import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
@@ -48,6 +51,8 @@ class ResultsScreen(
 
     private sealed interface UiState {
         data object Loading : UiState
+        /** "Längs denna vägen": finding the direction of travel and the road (a pop-up). */
+        data object FindingDirection : UiState
         /**
          * [detourKm] is the max deviation used, or null when searching near the car. [plan]
          * is the search the results came from (the driver may change the chains later).
@@ -58,6 +63,8 @@ class ResultsScreen(
             val carLon: Double,
             val detourKm: Int?,
             val plan: SearchPlan,
+            /** Ids of the places to number 1, 2, 3; null to number the first group's chains. */
+            val numberedIds: Set<String>? = null,
         ) : UiState
         data class Error(val messageRes: Int) : UiState
     }
@@ -94,6 +101,17 @@ class ResultsScreen(
 
         UiState.Loading -> mapTemplate().setLoading(true).build()
 
+        // Replaced by the map as soon as the direction and the road are known.
+        UiState.FindingDirection -> MessageTemplate.Builder(carContext.getString(R.string.mode_no_heading))
+            .setTitle(title(currentDetourKm()))
+            .setHeaderAction(Action.BACK)
+            .setIcon(
+                CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_road))
+                    .setTint(CarColor.DEFAULT)
+                    .build(),
+            )
+            .build()
+
         is UiState.Loaded -> {
             // Along a route, point at the setting that would find more.
             val noItems = when {
@@ -108,7 +126,8 @@ class ResultsScreen(
             var number = 0
             for (station in s.stations) {
                 // Number the primary chain 1, 2, 3; mark another chain with its initial ("M").
-                val label = if (station.brand in numbered) (++number).toString() else station.brand.markerLabel
+                val isNumbered = s.numberedIds?.contains(station.id) ?: (station.brand in numbered)
+                val label = if (isNumbered) (++number).toString() else station.brand.markerLabel
                 items.addItem(
                     stationRow(station, label, s.carLat, s.carLon, showAddress = s.stations.size <= 3, namesStation),
                 )
@@ -225,7 +244,10 @@ class ResultsScreen(
 
     private fun load() {
         loadJob?.cancel()
-        state = UiState.Loading
+        // Along this road, the "drive a little" pop-up shows while the direction is found.
+        // Not on a refresh of the map: switching template types back and forth uses up the
+        // host's step limit.
+        state = if (mode == SearchMode.AlongRoad && state !is UiState.Loaded) UiState.FindingDirection else UiState.Loading
         invalidate()
         loadJob = lifecycleScope.launch {
             state = try {
@@ -234,8 +256,12 @@ class ResultsScreen(
                 // Read once, so the search and the labels shown with the results agree.
                 val detourKm = currentDetourKm()
                 val plan = SearchPlan.of(category, settings)
-                val stations = findStations(car, detourKm, plan)
-                UiState.Loaded(stations, car.latitude, car.longitude, detourKm, plan)
+                if (mode == SearchMode.AlongRoad) {
+                    alongThisRoad(car, (detourKm ?: Settings.DEFAULT_MAX_DETOUR_KM) * 1_000.0, plan, detourKm)
+                } else {
+                    val stations = findStations(car, detourKm, plan)
+                    UiState.Loaded(stations, car.latitude, car.longitude, detourKm, plan)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: RouteUnavailableException) {
@@ -263,13 +289,85 @@ class ResultsScreen(
                     alongRoute(car, dest, path, widthMeters, plan)
                 }
             }
-            SearchMode.AlongRoad -> {
-                // The road is followed in the direction of travel; without one there's no "ahead".
-                val heading = locationProvider.heading(fix)
-                    ?: throw RouteUnavailableException(R.string.road_failed, null)
-                val road = route(R.string.road_failed) { routeRepository.roadAhead(car, heading) }
-                alongRoute(car, road.path.points.last(), road.path, widthMeters, plan)
+            SearchMode.AlongRoad -> error("Searched by alongThisRoad")
+        }
+    }
+
+    /**
+     * "Längs denna vägen", as the driver specified:
+     *  1. the direction of travel: the car's own bearing while moving, else from [first] and a
+     *     second fix 4 s later ([LocationProvider.direction]); with it, the road the car is on
+     *     and its number, ahead in that direction ([RouteRepository.roadAhead]). The
+     *     "drive a little" pop-up shows meanwhile and closes when both are known;
+     *  2. the first three places of the primary chain (for combos: the primary fuel chain
+     *     next to the primary burger chain) you pass ahead on that road, then the first place
+     *     of any other chosen chain or pairing ([RouteStops]);
+     *  3. never a place further than the max detour (Inställningar › GPS) from the road.
+     * Rows show the driving distance and time from the car.
+     */
+    private suspend fun alongThisRoad(
+        first: android.location.Location,
+        maxOffRoadMeters: Double,
+        plan: SearchPlan,
+        detourKm: Int?,
+    ): UiState {
+        val direction = locationProvider.direction(first)
+            ?: throw RouteUnavailableException(R.string.road_failed, null)
+        val car = LatLon(direction.fix.latitude, direction.fix.longitude)
+        val road = route(R.string.road_failed) { routeRepository.roadAhead(car, direction.bearing) }
+        Log.i(TAG, "Along ${ModeScreen.roadLabel(road.ref, road.name)}, heading ${direction.bearing.roundToInt()}°")
+        if (state == UiState.FindingDirection) {
+            state = UiState.Loading
+            invalidate()
+        }
+
+        val line = road.path.points
+        val fetch: (Double) -> suspend (Brand) -> List<Station> = { width ->
+            { brand -> stationRepository.alongRoute(brand, line, width) }
+        }
+        val stops = coroutineScope {
+            if (plan.pairedWith.isEmpty()) {
+                val groups = listOf(plan.groups.first().brands, plan.groups.drop(1).flatMap { it.brands })
+                val found = groups.map { brands ->
+                    async { runCatching { if (brands.isEmpty()) emptyList() else fetchGroup(brands, fetch(maxOffRoadMeters)) } }
+                }.awaitAll().orFailIfAllFailed()
+                RouteStops.pick(line, found[0], found[1], maxOffRoadMeters)
+            } else {
+                val fuel = plan.groups.first().brands
+                val food = plan.pairedWith
+                // Food next door to a station may be a little further from the road.
+                val found = listOf(
+                    async { runCatching { fetchGroup(fuel, fetch(maxOffRoadMeters)) } },
+                    async { runCatching { fetchGroup(food, fetch(maxOffRoadMeters + Combos.MAX_PAIR_METERS)) } },
+                ).awaitAll().orFailIfAllFailed()
+                // chosen() lists the primary chain first.
+                RouteStops.pickCombos(line, found[0], found[1], fuel.first(), food.first(), maxOffRoadMeters)
             }
+        }
+        val stations = withDriveTimes(car, stops.map { it.station })
+        val numbered = stops.filter { it.primary }.map { it.station.id }.toSet()
+        return UiState.Loaded(stations, car.lat, car.lon, detourKm, plan, numbered)
+    }
+
+    /** [stations] with the driving distance and time from [car]; straight-line if that fails. */
+    private suspend fun withDriveTimes(car: LatLon, stations: List<Station>): List<Station> {
+        if (stations.isEmpty()) return stations
+        val places = stations.map { LatLon(it.latitude, it.longitude) }
+        val drives = try {
+            if (googleRoutes.available) {
+                googleRoutes.fromOrigin(car, places)
+            } else {
+                routeRepository.fromOrigin(car.lat, car.lon, places.map { it.lat to it.lon })
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Drive times failed; showing straight-line distances", e)
+            null
+        }
+        return stations.mapIndexed { i, station ->
+            val drive = drives?.getOrNull(i)
+            station.copy(driveMeters = drive?.meters, driveSeconds = drive?.seconds)
         }
     }
 
@@ -319,23 +417,7 @@ class ResultsScreen(
         val othersMissing = others.isNotEmpty() && stops.none { it.station.brand in others }
         if ((primaryFound < 3 || othersMissing) && start.size < path.points.size) stops = stops(path.points)
 
-        val places = stops.map { LatLon(it.station.latitude, it.station.longitude) }
-        val drives = try {
-            if (googleRoutes.available) {
-                googleRoutes.fromOrigin(car, places)
-            } else {
-                routeRepository.fromOrigin(car.lat, car.lon, places.map { it.lat to it.lon })
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Drive times failed; showing straight-line distances", e)
-            null
-        }
-        return stops.mapIndexed { i, stop ->
-            val drive = drives?.getOrNull(i)
-            stop.station.copy(driveMeters = drive?.meters, driveSeconds = drive?.seconds)
-        }
+        return withDriveTimes(car, stops.map { it.station })
     }
 
     /** Google's route when there is an API key, else (or if Google fails) OSRM's. */

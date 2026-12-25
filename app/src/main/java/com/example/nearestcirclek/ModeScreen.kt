@@ -36,9 +36,6 @@ class ModeScreen(
     /** The road's number or name once known; null while looking it up or if it has none. */
     private var roadLabel: String? = null
 
-    /** The direction of travel is unknown, so "along this road" can't work yet. */
-    private var noHeading = false
-
     init {
         lookUpRoad()
     }
@@ -52,7 +49,7 @@ class ModeScreen(
                     R.drawable.ic_road,
                     roadLabel?.let { carContext.getString(R.string.mode_road, it) }
                         ?: carContext.getString(R.string.mode_road_plain),
-                    if (noHeading) carContext.getString(R.string.mode_no_heading) else null,
+                    null,
                 ) { show(SearchMode.AlongRoad) },
             )
             .addItem(
@@ -92,18 +89,17 @@ class ModeScreen(
             .setOnClickListener(onClick)
             .build()
 
-    /** Finds the road's number for the first row. One refresh at most, when it's known. */
+    /**
+     * Finds the road's number for the first row when the direction is already known. One
+     * refresh at most. Otherwise [ResultsScreen] finds the direction once the row is chosen.
+     */
     private fun lookUpRoad() {
         lifecycleScope.launch {
             try {
                 val fix = locationProvider.current()
-                val heading = locationProvider.heading(fix)
-                if (heading == null) {
-                    noHeading = true
-                } else {
-                    val road = routeRepository.roadAhead(LatLon(fix.latitude, fix.longitude), heading)
-                    roadLabel = roadLabel(road.ref, road.name) ?: return@launch
-                }
+                val heading = locationProvider.heading(fix) ?: return@launch
+                val road = routeRepository.roadAhead(LatLon(fix.latitude, fix.longitude), heading)
+                roadLabel = roadLabel(road.ref, road.name) ?: return@launch
                 invalidate()
             } catch (e: CancellationException) {
                 throw e

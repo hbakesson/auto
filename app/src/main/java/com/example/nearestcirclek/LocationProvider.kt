@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -60,6 +61,28 @@ class LocationProvider(private val context: Context) {
         return (before.bearingTo(fix) + 360f) % 360f
     }
 
+    /** Where the car is and the direction it is driving in (degrees, 0 = north, clockwise). */
+    data class Direction(val fix: Location, val bearing: Float)
+
+    /**
+     * The direction of travel for "Längs denna vägen", as the driver specified: the car's
+     * own bearing when it is moving, otherwise a second fix [waitMs] after [first] and the
+     * direction from [first] to it. Null without a real fix, or if the car moved less than
+     * [MIN_STEP_METERS] in that time.
+     */
+    suspend fun direction(first: Location, waitMs: Long = DIRECTION_WAIT_MS): Direction? {
+        if (first.provider == DEFAULT_PROVIDER) return null
+        movingBearing(first)?.let { return Direction(first, it) }
+        delay(waitMs)
+        val second = real(SECOND_FIX_TIMEOUT_MS) ?: return null
+        movingBearing(second)?.let { return Direction(second, it) }
+        if (first.distanceTo(second) < MIN_STEP_METERS) return null
+        return Direction(second, (first.bearingTo(second) + 360f) % 360f)
+    }
+
+    private fun movingBearing(fix: Location): Float? =
+        fix.bearing.takeIf { fix.hasBearing() && fix.hasSpeed() && fix.speed >= MIN_SPEED_MPS }
+
     private fun remember(fix: Location) {
         synchronized(LocationProvider) {
             val previous = last
@@ -83,6 +106,11 @@ class LocationProvider(private val context: Context) {
         private const val MIN_SPEED_MPS = 1.5f
         private const val MIN_MOVE_METERS = 30f
         private const val MAX_AGE_MS = 10 * 60 * 1000L
+
+        // "Längs denna vägen": a second fix this long after the first, which must be this far away.
+        const val DIRECTION_WAIT_MS = 4_000L
+        private const val SECOND_FIX_TIMEOUT_MS = 5_000L
+        private const val MIN_STEP_METERS = 10f
 
         // Shared by every screen: the latest fix, and the latest one the car has since moved from.
         @Volatile private var last: Location? = null

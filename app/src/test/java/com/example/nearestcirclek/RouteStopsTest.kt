@@ -43,6 +43,26 @@ class RouteStopsTest {
     }
 
     @Test
+    fun pickCombos_primaryPairsFirstThenAnyOtherPairing() {
+        val stations = listOf(
+            station("ck-max", 59.33, 18.1),
+            station("ck-mcd", 59.33, 18.2), // primary fuel, but next to the other burger chain
+            station("ingo-max", 59.33, 18.3, Brand.INGO),
+            station("ck-alone", 59.33, 18.15),
+            station("ck-max-2", 59.33, 18.4),
+        )
+        val food = listOf(
+            station("max-1", 59.331, 18.1, Brand.MAX),
+            station("mcd-1", 59.331, 18.2, Brand.MCDONALDS),
+            station("max-2", 59.331, 18.3, Brand.MAX),
+            station("max-3", 59.331, 18.4, Brand.MAX),
+        )
+        val stops = RouteStops.pickCombos(route, stations, food, Brand.CIRCLE_K, Brand.MAX, 3_000.0)
+        assertEquals(listOf("ck-max", "ck-max-2", "ck-mcd"), stops.map { it.station.id })
+        assertEquals(listOf(true, true, false), stops.map { it.primary })
+    }
+
+    @Test
     fun locate_measuresFromWhereYouLeaveTheRoute() {
         val located = Corridor.locate(59.34, 18.25, route)
         assertEquals(1_112.0, located.offRouteMeters, 15.0)
