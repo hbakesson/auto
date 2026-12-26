@@ -282,8 +282,8 @@ class ResultsScreen(
             SearchMode.Nearest -> nearCar(car.lat, car.lon, plan)
             is SearchMode.ToDestination -> {
                 val dest = LatLon(mode.destination.latitude, mode.destination.longitude)
-                if (category == Category.FUEL) {
-                    fuelToDestination(car, dest, widthMeters, plan)
+                if (category == Category.FUEL || category == Category.BURGER) {
+                    stopsToDestination(car, dest, widthMeters, plan)
                 } else {
                     val path = route(R.string.route_failed) { routeRepository.path(car, dest) }
                     alongRoute(car, dest, path, widthMeters, plan)
@@ -380,16 +380,16 @@ class ResultsScreen(
     }
 
     /**
-     * Bensin towards a destination, as the driver specified:
+     * Bensin and Burgare towards a destination, as the driver specified:
      *  1. a driving route from the car to the destination (Google Routes API; OSRM if there
      *     is no API key or Google fails),
-     *  2. the first three stations of the primary chain you pass on it, then the first
-     *     station of the other chosen chains ([RouteStops]),
-     *  3. never a station whose straight-line distance from the route exceeds the max
+     *  2. the first three places of the primary chain you pass on it, then the first
+     *     place of the other chosen chains ([RouteStops]),
+     *  3. never a place whose straight-line distance from the route exceeds the max
      *     detour (Inställningar › GPS), nor one beside or behind the car.
-     * Rows show the driving distance and time from the car to each station.
+     * Rows show the driving distance and time from the car to each place.
      */
-    private suspend fun fuelToDestination(
+    private suspend fun stopsToDestination(
         car: LatLon,
         dest: LatLon,
         maxOffRouteMeters: Double,
