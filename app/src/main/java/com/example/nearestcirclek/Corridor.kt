@@ -56,7 +56,11 @@ object Corridor {
      * Splits [line] into [count] pieces of roughly equal length, each as a bounding box
      * padded by [padMeters] so places just beside the road at a piece's edge are included.
      */
-    fun segments(line: List<LatLon>, count: Int, padMeters: Double = DEFAULT_WIDTH_METERS): List<Segment> {
+    fun segments(line: List<LatLon>, count: Int, padMeters: Double = DEFAULT_WIDTH_METERS): List<Segment> =
+        pieces(line, count).map { box(it, padMeters) }
+
+    /** Splits [line] into [count] runs of points of roughly equal length that join up. */
+    fun pieces(line: List<LatLon>, count: Int): List<List<LatLon>> {
         require(line.isNotEmpty())
         val total = lengthMeters(line)
         val chunks = List(count) { mutableListOf<LatLon>() }
@@ -71,18 +75,21 @@ object Corridor {
             if (chunks[index].isEmpty() && i > 0) chunks[index] += line[i - 1]
             chunks[index] += point
         }
-        return chunks.filter { it.isNotEmpty() }.map { chunk ->
-            val minLat = chunk.minOf { it.lat }
-            val maxLat = chunk.maxOf { it.lat }
-            val latPad = Math.toDegrees(padMeters / EARTH_RADIUS)
-            val lonPad = latPad / cos(Math.toRadians((minLat + maxLat) / 2))
-            Segment(
-                minLat = minLat - latPad,
-                minLon = chunk.minOf { it.lon } - lonPad,
-                maxLat = maxLat + latPad,
-                maxLon = chunk.maxOf { it.lon } + lonPad,
-            )
-        }
+        return chunks.filter { it.isNotEmpty() }
+    }
+
+    /** The bounding box of [chunk], padded by [padMeters]. */
+    fun box(chunk: List<LatLon>, padMeters: Double): Segment {
+        val minLat = chunk.minOf { it.lat }
+        val maxLat = chunk.maxOf { it.lat }
+        val latPad = Math.toDegrees(padMeters / EARTH_RADIUS)
+        val lonPad = latPad / cos(Math.toRadians((minLat + maxLat) / 2))
+        return Segment(
+            minLat = minLat - latPad,
+            minLon = chunk.minOf { it.lon } - lonPad,
+            maxLat = maxLat + latPad,
+            maxLon = chunk.maxOf { it.lon } + lonPad,
+        )
     }
 
     /**

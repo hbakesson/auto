@@ -4,6 +4,7 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
@@ -86,14 +87,13 @@ class StationRepository(
         line: List<LatLon>,
         widthMeters: Double = Corridor.DEFAULT_WIDTH_METERS,
     ): List<Station> = withContext(Dispatchers.IO) {
-        val pieces = Corridor.segments(line, Corridor.segmentCount(line), widthMeters).map { segment ->
+        val pieces = Corridor.pieces(line, Corridor.segmentCount(line)).map { piece ->
             async {
                 runCatching {
-                    val url = photonUrl(brand, segment.midLat, segment.midLon, PHOTON_SEGMENT_LIMIT) +
-                        "&bbox=${segment.minLon},${segment.minLat},${segment.maxLon},${segment.maxLat}"
-                    parsePhoton(Http.get(url), segment.midLat, segment.midLon, brand)
+                    photonAlong(brand, piece, widthMeters, MAX_SPLITS)
                 }.recoverCatching { photonError ->
                     Log.w(TAG, "Photon failed for a route piece; trying Nominatim", photonError)
+                    val segment = Corridor.box(piece, widthMeters)
                     val box = Nominatim.Box(segment.minLat, segment.minLon, segment.maxLat, segment.maxLon)
                     nominatim.places(brand, box, segment.midLat, segment.midLon)
                 }
@@ -107,6 +107,32 @@ class StationRepository(
             .map { it.copy(distanceMeters = Corridor.distanceToLineMeters(it.latitude, it.longitude, line)) }
             .filter { it.distanceMeters <= widthMeters }
             .sortedBy { it.distanceMeters }
+    }
+
+    /**
+     * Photon's places of [brand] in the box around [piece]. Photon returns at most
+     * [PHOTON_MAX_LIMIT] places, nearest the box centre first. In a town the box can hold more
+     * (Stockholm has some 30 McDonald's), and the cut-off ones may be the ones beside the road.
+     * So a full answer splits the piece in two and searches each half too, up to [splits] times.
+     * Burger places are dense in towns, so this matters most for them.
+     */
+    private suspend fun photonAlong(brand: Brand, piece: List<LatLon>, widthMeters: Double, splits: Int): List<Station> {
+        val box = Corridor.box(piece, widthMeters)
+        val json = Http.get(
+            photonUrl(brand, box.midLat, box.midLon, PHOTON_MAX_LIMIT) +
+                "&bbox=${box.minLon},${box.minLat},${box.maxLon},${box.maxLat}",
+        )
+        val found = parsePhoton(json, box.midLat, box.midLon, brand)
+        val full = JSONObject(json).optJSONArray("features")?.length() ?: 0
+        if (full < PHOTON_MAX_LIMIT || splits == 0 || piece.size < 3) return found
+        Log.i(TAG, "Photon full for ${brand.name} along a route piece; splitting it")
+        val halves = coroutineScope {
+            Corridor.pieces(piece, 2).map { half ->
+                async { runCatching { photonAlong(brand, half, widthMeters, splits - 1) } }
+            }.awaitAll()
+        }
+        // A half that fails still has the first answer to fall back on.
+        return merge(found, halves.flatMap { it.getOrDefault(emptyList()) })
     }
 
     private fun nearestFromOverpass(brand: Brand, latitude: Double, longitude: Double, count: Int): List<Station> {
@@ -141,7 +167,10 @@ class StationRepository(
     companion object {
         private const val TAG = "NearbyStations"
         private const val PHOTON_LIMIT = 30
-        private const val PHOTON_SEGMENT_LIMIT = 20
+        // Photon's own cap on results per request.
+        private const val PHOTON_MAX_LIMIT = 50
+        // A full piece is halved at most twice: 20 km pieces down to 5 km.
+        private const val MAX_SPLITS = 2
         private const val NOMINATIM_RADIUS_METERS = 15_000.0
 
         internal fun buildQuery(brand: Brand, lat: Double, lon: Double, radius: Int): String {
